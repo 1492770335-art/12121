@@ -1,0 +1,67 @@
+name: Archive the completed M1 joint-value experiment
+on:
+  push:
+    branches: [experiment/m1-joint-value-20261129]
+    paths: [experiments/M1-joint-value/archive-trigger.txt]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: m1-joint-value-archive-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      M1_FIT_RUN: '46231771419'
+      M1_DIR: experiments/M1-joint-value
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm that fitting jobs have finished
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh run view "$M1_FIT_RUN" --repo "$GITHUB_REPOSITORY" --json status --jq .status)" = completed
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ env.M1_FIT_RUN }}
+          github-token: ${{ github.token }}
+          pattern: m1-*
+          path: ${{ runner.temp }}/m1-parts
+      - name: Validate checkpoints and regenerate results
+        run: |
+          set -euo pipefail
+          cd "$M1_DIR"
+          python -m pip install -r requirements.txt
+          parts="$RUNNER_TEMP/m1-parts"
+          results="$RUNNER_TEMP/m1-results"
+          python src/summarize.py --inputs "$parts"/m1-* --out "$results"
+          test -s "$results/REPORT.md"
+          mkdir -p "$results/logs"
+          for p in "$parts"/m1-*; do
+            cp "$p/run.log" "$results/logs/${p##*/}.log"
+          done
+          (
+            cd "$parts"
+            tar -czf "$results/fit-logs.tar.gz" m1-*/fit_logs
+          )
+          gzip -n -c "$results/replicates.csv" > "$results/replicates.csv.gz"
+      - name: Commit verified results
+        run: |
+          set -euo pipefail
+          git fetch origin "$GITHUB_REF_NAME"
+          git checkout -B "$GITHUB_REF_NAME" FETCH_HEAD
+          cp -a "$RUNNER_TEMP/m1-results/." "$M1_DIR/results/"
+          git add "$M1_DIR/results"
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git commit -m "Archive complete M1 simulation and manuscript results"
+          git push origin HEAD:"$GITHUB_REF_NAME"

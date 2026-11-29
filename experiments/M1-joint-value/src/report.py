@@ -23,6 +23,9 @@ def manuscript_report(out: Path):
         out_lines += [f"阶段结果。当前归档了 {completed:,}/{n_total:,} 条计划记录（包括 Oracle 与拟合失败）。"
                       f"其中 {failures:,} 条拟合失败。比较方法的 500 次重复尚未齐备。"
                       "各图中的对照曲线仅表示当前有效拟合。", ""]
+    elif failures:
+        out_lines += [f"全部 {n_total:,} 条计划记录均已归档。其中 {failures:,} 条拟合失败。"
+                      "主表汇总各方法成功的重复。净收益差使用本文规则与对应对照均成功的同次重复。", ""]
     out_lines += [
         "采用 V8 M1 机制，保留原协变量分布、随机治疗分配和原因别风险，"
         "沿用独立指数删失并将观测删失率校准为 20%。"
@@ -101,6 +104,8 @@ def manuscript_report(out: Path):
         paired_data = pd.read_csv(paired)
         for m in comparators:
             data = paired_data[paired_data.comparator == m]
+            if data.empty:
+                continue
             favored = data.loc[data.delta_QNB > 0, "weight"].to_numpy()
             weight_range = f"{favored[0]:.2f} 至 {favored[-1]:.2f}" if len(favored) else "无"
             row = data.iloc[0]

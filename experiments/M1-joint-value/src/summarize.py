@@ -31,6 +31,10 @@ def summarize(in_dirs, out, allow_partial=False):
         for path in sorted((folder / "checkpoints").glob("*.json")):
             data = json.loads(path.read_text())
             key = tuple(data[k] for k in ("n", "rep", "method"))
+            if data["status"] not in ("OK", "FAIL"):
+                raise ValueError(f"Invalid checkpoint status for {key}")
+            if data["status"] == "OK" and data["method"] != "Oracle" and not data.get("train_sha256"):
+                raise ValueError(f"Successful fit is missing its training hash for {key}")
             if key in rows and data != rows[key]:
                 raise ValueError(f"Conflicting checkpoint {key}")
             rows[key] = data
@@ -40,7 +44,11 @@ def summarize(in_dirs, out, allow_partial=False):
     assert rows.keys() <= set(keys)
     df = pd.DataFrame(rows.get((n, rep, m), dict(n=n, rep=rep, method=m, status="PENDING"))
                       for n, rep, m in keys)
-    assert df.groupby(["n", "rep"]).train_sha256.nunique().max() == 1
+    data_hashes = df.groupby(["n", "rep"]).train_sha256.nunique()
+    if (data_hashes > 1).any():
+        raise ValueError(f"Different training data for {list(data_hashes[data_hashes > 1].index)[:5]}")
+    if not allow_partial and (data_hashes == 0).any():
+        raise ValueError("A planned training replicate has no data hash from any fitted method")
     df["sqrt_n_RQ"] = df["RQ"] * np.sqrt(df["n"])
     ok = df[df.status == "OK"].copy()
     np.testing.assert_allclose(ok.CQ, oracle["baseline"]["V0"] - ok.V0, atol=1e-12)
@@ -70,21 +78,21 @@ def summarize(in_dirs, out, allow_partial=False):
     qnb["QNB"] = qnb.GQ - qnb.weight * qnb.CQ
     qnb.groupby(["n", "method", "weight"]).QNB.agg(["size", "mean", "std"]).to_csv(
         out / "qnb_summary.csv", float_format="%.12g")
-    complete = ok[ok.n == 8000].pivot(index="rep", columns="method", values=["CQ", "GQ"])
-    if all(k in complete["CQ"].columns for k in METHODS):
-        complete = complete.dropna()
-    else:
-        complete = complete.iloc[:0]
+    values_8000 = ok[ok.n == 8000].pivot(index="rep", columns="method", values=["CQ", "GQ"])
     paired = []
-    if len(complete):
-        for m in ("Oracle", "ITR", "DTR", "RSF"):
-            dc = complete[("CQ", "QQ")] - complete[("CQ", m)]
-            dg = complete[("GQ", "QQ")] - complete[("GQ", m)]
-            for w in WEIGHTS:
-                diff = dg - w * dc
-                paired.append(dict(comparator=m, weight=w, paired_n=len(diff), delta_G=dg.mean(),
-                                   delta_C=dc.mean(), delta_QNB=diff.mean(),
-                                   mcse=diff.std(ddof=1) / np.sqrt(len(diff))))
+    for m in ("Oracle", "ITR", "DTR", "RSF"):
+        if not {"QQ", m} <= set(values_8000["CQ"].columns):
+            continue
+        complete = values_8000.loc[:, pd.IndexSlice[["CQ", "GQ"], ["QQ", m]]].dropna()
+        if complete.empty:
+            continue
+        dc = complete[("CQ", "QQ")] - complete[("CQ", m)]
+        dg = complete[("GQ", "QQ")] - complete[("GQ", m)]
+        for w in WEIGHTS:
+            diff = dg - w * dc
+            paired.append(dict(comparator=m, weight=w, paired_n=len(diff), delta_G=dg.mean(),
+                               delta_C=dc.mean(), delta_QNB=diff.mean(),
+                               mcse=diff.std(ddof=1) / np.sqrt(len(diff))))
     if paired:
         pd.DataFrame(paired).to_csv(out / "qnb_paired_n8000.csv", index=False, float_format="%.12g")
     make_figures(indicators.reset_index(), ok, qnb, out, bool((df.status == "PENDING").any()))
