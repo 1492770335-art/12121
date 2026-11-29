@@ -58,11 +58,17 @@ def plan(parts, out):
         if record is None:
             reason = "missing checkpoint"
         else:
-            row, manifest, _ = record
+            row, manifest, checkpoint = record
             if manifest != canonical or row.get("train_sha256") != hashes[f"{n}-{r}"]:
                 reason = "input manifest or training hash differs"
-            elif row["status"] == "FAIL" and "R exit -9" in row.get("error", ""):
-                reason = "native process was killed"
+            elif row["status"] == "FAIL":
+                log_path = checkpoint.parents[1] / "fit_logs" / checkpoint.with_suffix(".log").name
+                log = log_path.read_text(errors="replace").lower() if log_path.is_file() else ""
+                if "r exit -9" in row.get("error", "").lower():
+                    reason = "native process was killed"
+                elif any(message in log for message in ("cannot allocate memory", "memory allocation failed",
+                                                        "cannot allocate vector", "std::bad_alloc")):
+                    reason = "native process exhausted runner memory"
         if reason:
             retry["-".join(map(str, key))] = reason
             grouped[n, m].append(r)
