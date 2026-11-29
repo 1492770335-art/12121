@@ -1,0 +1,118 @@
+name: M1 joint value Monte Carlo
+on:
+  push:
+    branches: [experiment/m1-joint-value-20261129]
+    paths: [.github/workflows/m1-joint-value-20261129.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        shell: python
+        run: |
+          import json, os
+
+          jobs = [{"method": "Oracle QQ", "size": "500 1000 2000 4000 8000", "first": 1, "last": 500, "id": "qq"}]
+          for method in ("DTR", "RSF", "ITR"):
+              for n in (500, 1000, 2000, 4000, 8000):
+                  width = {500: 100, 1000: 50, 2000: 25, 4000: 20, 8000: 10}[n] if method == "ITR" else 50
+                  for first in range(1, 501, width):
+                      jobs.append(dict(method=method, size=str(n), first=first, last=min(first + width - 1, 500),
+                                       id=f"{method}-{n}-{first}"))
+          assert len(jobs) <= 256
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              print("matrix=" + json.dumps({"include": jobs}), file=f)
+  fit:
+    needs: plan
+    timeout-minutes: 360
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    defaults:
+      run:
+        working-directory: experiments/M1-joint-value
+    env:
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: r-lib/actions/setup-r@v2
+        if: matrix.id != 'qq'
+        with:
+          r-version: '4.5.0'
+          use-public-rspm: true
+      - name: Set up numerical dependencies
+        env:
+          M1_METHOD: ${{ matrix.method }}
+        run: |
+          python -m pip install -r requirements.txt
+          test "$M1_METHOD" != "Oracle QQ" || exit 0
+          mkdir -p ~/.R
+          printf 'FCFLAGS += -fallow-argument-mismatch -ffree-line-length-none\nFFLAGS += -fallow-argument-mismatch -ffree-line-length-none\n' > ~/.R/Makevars
+          if [ "$M1_METHOD" = "DTR" ]; then
+            Rscript -e 'install.packages(c("survival","remotes")); remotes::install_github("cran/dtrSurv@008a1d9042159423d754ed0ce627b5d30b3ddcfc", upgrade="never")'
+          elif [ "$M1_METHOD" = "ITR" ]; then
+            Rscript -e 'install.packages(c("survival","dplyr","remotes")); remotes::install_github("cwzhou/itrSurv@bb1f3755acef82acec06d3324b812a5831cc0788", upgrade="never")'
+          else
+            Rscript -e 'install.packages(c("survival","remotes")); remotes::install_github("cran/randomForestSRC@8d20cdd4757563b6a3824736dab77cbfe118619b", upgrade="never")'
+          fi
+          (cd src && R CMD SHLIB forest_scores.c)
+      - name: Fit assigned repeats
+        env:
+          M1_METHOD: ${{ matrix.method }}
+          M1_N: ${{ matrix.size }}
+          M1_FIRST: ${{ matrix.first }}
+          M1_LAST: ${{ matrix.last }}
+        run: |
+          export M1_SCORE_SO="$PWD/src/forest_scores.so"
+          set -o pipefail
+          mkdir -p shard
+          m1_jobs=2
+          if [ "$M1_METHOD" = ITR ] && [ "$M1_N" -ge 4000 ]; then m1_jobs=1; fi
+          python src/study.py --jobs "$m1_jobs" --methods $M1_METHOD --by-n $M1_N --start "$M1_FIRST" --stop "$M1_LAST" --out shard --scratch worker | tee shard/run.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m1-${{ matrix.id }}
+          path: experiments/M1-joint-value/shard
+          if-no-files-found: warn
+  collect:
+    if: always() && needs.fit.result != 'cancelled'
+    needs: fit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/m1-parts
+          pattern: m1-*
+      - name: Validate and summarize full experiment
+        working-directory: experiments/M1-joint-value
+        run: |
+          python -m pip install -r requirements.txt
+          python src/summarize.py --inputs /tmp/m1-parts/m1-* --out results
+          mkdir -p results/logs
+          for p in /tmp/m1-parts/m1-*; do cp "$p/run.log" "results/logs/${p##*/}.log"; done
+          tar -czf results/fit-logs.tar.gz -C /tmp/m1-parts --wildcards m1-*/fit_logs
+      - name: Archive full results on the experiment branch
+        run: |
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git add experiments/M1-joint-value/results
+          git commit -m "Archive M1 joint-value simulation results"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin HEAD:"${GITHUB_REF_NAME}"

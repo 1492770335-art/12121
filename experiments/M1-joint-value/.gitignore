@@ -1,0 +1,7 @@
+__pycache__/
+*.so
+*.o
+/run/
+/run_input/
+/check/
+/check_input/

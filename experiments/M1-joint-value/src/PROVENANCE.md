@@ -1,0 +1,1 @@
+The archived V8 M1 Cox/DGP code is retained in `v8_model.py`. Only the censoring rate argument (default unchanged) and import-safe CLI parsing differ. The R forest settings came from `pilot/v8_native_five/native.R` at d9187e0756c931891bc77116b46c872c00cc54e1. The published version of the full V8 archive is named M1机制_三组实验_完整代码数据包.zip (2026-11-24).
