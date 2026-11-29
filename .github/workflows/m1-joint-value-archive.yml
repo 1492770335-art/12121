@@ -120,7 +120,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: r-lib/actions/setup-r@v2
+      - name: Install the original R 4.5.0 runtime
+        id: setup_r
+        continue-on-error: true
+        uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.5.0'
+          use-public-rspm: true
+      - name: Retry R installation after a package mirror failure
+        if: steps.setup_r.outcome == 'failure'
+        uses: r-lib/actions/setup-r@v2
         with:
           r-version: '4.5.0'
           use-public-rspm: true
@@ -198,6 +207,24 @@ jobs:
           done
           tar -czf "$results/fit-logs.tar.gz" -C "$combined" m1-verified/fit_logs superseded
           gzip -n -c "$results/replicates.csv" > "$results/replicates.csv.gz"
+      - name: Preserve failed jobs from the original fitting run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          failed="$RUNNER_TEMP/m1-results/logs/original-failed-jobs"
+          mkdir -p "$failed"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$M1_FIT_RUN/jobs?per_page=100" |
+            jq '[.[].jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled") |
+                 {id, name, conclusion, html_url, steps: [.steps[]? | select(.conclusion == "failure") | .name]}]' > "$failed/index.json"
+          while read -r job_id; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job_id/logs" > "$failed/$job_id.log.tmp"; then
+              mv "$failed/$job_id.log.tmp" "$failed/$job_id.log"
+            else
+              rm -f "$failed/$job_id.log.tmp"
+              printf 'The original log could not be downloaded. See index.json for its job link.\n' > "$failed/$job_id.log"
+            fi
+          done < <(jq -r '.[].id' "$failed/index.json")
       - name: Commit verified results
         run: |
           set -euo pipefail
