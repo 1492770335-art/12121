@@ -23,6 +23,7 @@ N_TEST = 100_000
 SEED = 2026112901
 SRC = Path(__file__).resolve().parent
 EPS = 1e-12
+FROZEN_INPUTS = None
 
 
 def observed_censoring(rate, order=64):
@@ -68,6 +69,29 @@ def initialize(test_n):
     V_ORACLE = (12 * Q0[IX, ORACLE].mean(), 12 * Q1[IX, ORACLE].mean())
     CENSOR_RATE = brentq(lambda rate: observed_censoring(rate) - .20, 0, 1, xtol=1e-15)
     assert abs(observed_censoring(CENSOR_RATE, 96) - .20) < 1e-13
+
+
+def evaluation_manifest(smoke):
+    return dict(seed=SEED, test_n=len(TEST), smoke=smoke,
+                test_sha256=hashlib.sha256(TEST.tobytes()).hexdigest(),
+                exponential_censor_rate=CENSOR_RATE,
+                historical_observed_censoring=observed_censoring(.08),
+                V0_oracle=V_ORACLE[0], V1_oracle=V_ORACLE[1],
+                oracle=score(ORACLE), baseline=score(D0))
+
+
+def load_frozen_inputs(path):
+    global TEST, IX, Q0, Q1, ORACLE, D0, V_ORACLE, CENSOR_RATE, FROZEN_HASHES
+    manifest = json.loads((path / "manifest.json").read_text())
+    with np.load(path / "test.npz", allow_pickle=False) as bundle:
+        TEST, Q0, Q1, ORACLE, D0 = [bundle[k] for k in ("TEST", "Q0", "Q1", "ORACLE", "D0")]
+    if len(TEST) != N_TEST or hashlib.sha256(TEST.tobytes()).hexdigest() != manifest["test_sha256"]:
+        raise ValueError("Frozen test population mismatch")
+    IX = np.arange(len(TEST))
+    V_ORACLE = manifest["V0_oracle"], manifest["V1_oracle"]
+    CENSOR_RATE = manifest["exponential_censor_rate"]
+    FROZEN_HASHES = json.loads((path / "training-hashes.json").read_text())
+    return manifest
 
 
 @njit(cache=True)
@@ -252,8 +276,18 @@ def task(item):
             if method == "Oracle":
                 action = ORACLE
             else:
-                z, a, x, status = make_sample(np.random.default_rng(seed_for(n, rep, 1)), "M1", n, CENSOR_RATE)
-                row["train_sha256"] = hashlib.sha256(np.column_stack((z, a, x, status)).tobytes()).hexdigest()
+                if FROZEN_INPUTS is None:
+                    z, a, x, status = make_sample(np.random.default_rng(seed_for(n, rep, 1)), "M1", n, CENSOR_RATE)
+                    train = np.column_stack((z, a, x, status))
+                else:
+                    train = np.load(FROZEN_INPUTS / f"train-{n}-{rep}.npy", allow_pickle=False)
+                    if train.shape != (n, 5):
+                        raise ValueError(f"Invalid frozen training array for {n}, {rep}")
+                    z = train[:, :2]
+                    a, x, status = train[:, 2:].T
+                row["train_sha256"] = hashlib.sha256(train.tobytes()).hexdigest()
+                if FROZEN_INPUTS and row["train_sha256"] != FROZEN_HASHES[f"{n}-{rep}"]:
+                    raise ValueError(f"Frozen training hash mismatch for {n}, {rep}")
                 row["censor_fraction"] = float(np.mean(status == 0))
                 if method == "QQ":
                     action = qq(z, a, x, status, TEST, validation)
@@ -290,19 +324,26 @@ def main():
     parser.add_argument("--stop", type=int, default=500)
     parser.add_argument("--by-n", type=int, nargs="+", choices=N_VALUES, default=N_VALUES)
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--replicates", type=int, nargs="+")
+    parser.add_argument("--frozen-inputs", type=Path)
     args = parser.parse_args()
     if not 1 <= args.start <= args.stop <= 500:
         parser.error("Replicates must be within 1–500")
+    repeats = sorted(set(args.replicates)) if args.replicates else range(args.start, args.stop + 1)
+    if not all(1 <= rep <= 500 for rep in repeats):
+        parser.error("Replicates must be within 1–500")
     out, scratch = args.out.resolve(), args.scratch.resolve()
-    initialize(1024 if args.smoke else N_TEST)
+    global FROZEN_INPUTS
+    FROZEN_INPUTS = args.frozen_inputs.resolve() if args.frozen_inputs else None
+    if FROZEN_INPUTS:
+        if args.smoke or any(m in {"QQ", "Oracle"} for m in args.methods):
+            parser.error("Frozen inputs are for resumed native comparator fits")
+        manifest = load_frozen_inputs(FROZEN_INPUTS)
+    else:
+        initialize(1024 if args.smoke else N_TEST)
+        manifest = evaluation_manifest(args.smoke)
     for path in (out / "checkpoints", out / "fit_logs", scratch):
         path.mkdir(parents=True, exist_ok=True)
-    manifest = dict(seed=SEED, test_n=len(TEST), smoke=args.smoke,
-                    test_sha256=hashlib.sha256(TEST.tobytes()).hexdigest(),
-                    exponential_censor_rate=CENSOR_RATE,
-                    historical_observed_censoring=observed_censoring(.08),
-                    V0_oracle=V_ORACLE[0], V1_oracle=V_ORACLE[1],
-                    oracle=score(ORACLE), baseline=score(D0))
     manifest_path = out / "manifest.json"
     if manifest_path.exists() and json.loads(manifest_path.read_text()) != manifest:
         raise ValueError("Output belongs to another test population or calibration")
@@ -314,7 +355,7 @@ def main():
                        comments="", fmt=["%d", "%.17g", "%d"])
         Path(f.name).replace(testfile)
     items = [(n, rep, method, out, scratch, args.smoke)
-             for rep in range(args.start, args.stop + 1)
+             for rep in repeats
              for n in args.by_n for method in args.methods
              if not (out / "checkpoints" / f"{n}-{rep:03d}-{method}.json").exists()]
     print(json.dumps(manifest), f"pending={len(items)}", flush=True)

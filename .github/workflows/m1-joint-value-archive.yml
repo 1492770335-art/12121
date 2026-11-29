@@ -1,4 +1,4 @@
-name: Archive the completed M1 joint-value experiment
+name: Recover and archive the M1 joint-value experiment
 on:
   push:
     branches: [experiment/m1-joint-value-20261129]
@@ -12,13 +12,18 @@ concurrency:
   group: m1-joint-value-archive-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  M1_FIT_RUN: '46231771419'
+  M1_DIR: experiments/M1-joint-value
+  OPENBLAS_NUM_THREADS: 1
+  OMP_NUM_THREADS: 1
+
 jobs:
-  archive:
+  prepare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    env:
-      M1_FIT_RUN: '46231771419'
-      M1_DIR: experiments/M1-joint-value
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      needed: ${{ steps.plan.outputs.needed }}
     steps:
       - uses: actions/checkout@v4
       - name: Confirm that fitting jobs have finished
@@ -26,6 +31,138 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh run view "$M1_FIT_RUN" --repo "$GITHUB_REPOSITORY" --json status --jq .status)" = completed
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ env.M1_FIT_RUN }}
+          github-token: ${{ github.token }}
+          pattern: m1-*
+          path: ${{ runner.temp }}/m1-parts
+      - name: Plan recovery against the canonical training hashes
+        id: plan
+        run: |
+          set -euo pipefail
+          cd "$M1_DIR"
+          python src/recover.py plan --parts "$RUNNER_TEMP/m1-parts" --out "$RUNNER_TEMP/m1-plan"
+          echo "matrix=$(jq -c . "$RUNNER_TEMP/m1-plan/matrix.json")" >> "$GITHUB_OUTPUT"
+          echo "needed=$(jq 'length > 0' "$RUNNER_TEMP/m1-plan/retry.json")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m1-repair-plan
+          path: ${{ runner.temp }}/m1-plan
+
+  freeze:
+    if: needs.prepare.outputs.needed == 'true'
+    needs: prepare
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: m1-repair-plan
+          path: ${{ runner.temp }}/m1-plan
+      - name: Freeze the same byte-exact training arrays and test values
+        id: freeze
+        run: |
+          cd "$M1_DIR"
+          python -m pip install -r requirements.txt
+          rc=0
+          python src/recover.py freeze --plan-dir "$RUNNER_TEMP/m1-plan" --out "$RUNNER_TEMP/m1-frozen" || rc=$?
+          if [ "$rc" = 2 ]; then exit 0; fi
+          if [ "$rc" != 0 ]; then exit "$rc"; fi
+          cd "$RUNNER_TEMP/m1-frozen"
+          for n in 500 1000 2000 4000 8000; do
+            files=(train-"$n"-*.npy)
+            if [ ! -f "${files[0]}" ]; then continue; fi
+            tar -czf "$RUNNER_TEMP/m1-frozen-$n.tar.gz" manifest.json training-hashes.json test.npz "${files[@]}"
+          done
+          echo "verified=true" >> "$GITHUB_OUTPUT"
+      - if: steps.freeze.outputs.verified == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: m1-frozen-${{ matrix.slot }}
+          path: ${{ runner.temp }}/m1-frozen-*.tar.gz
+          compression-level: 0
+
+  input-artifact:
+    if: always() && !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.needed == 'true'
+    needs: [prepare, freeze]
+    runs-on: ubuntu-24.04
+    outputs:
+      name: ${{ steps.find.outputs.name }}
+    steps:
+      - name: Locate a hash-verified input artifact
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '[.artifacts[] | .name | select(startswith("m1-frozen-"))] | sort | first // empty')
+          test -n "$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+  refit:
+    if: needs.prepare.outputs.needed == 'true'
+    needs: [prepare, input-artifact]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.5.0'
+          use-public-rspm: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.input-artifact.outputs.name }}
+          path: ${{ runner.temp }}/m1-bundle
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ env.M1_FIT_RUN }}
+          github-token: ${{ github.token }}
+          name: native-r-runtime
+          path: /tmp
+      - name: Refit affected repeats on the shared frozen inputs
+        env:
+          M1_N: ${{ matrix.n }}
+          M1_METHOD: ${{ matrix.method }}
+          M1_REPEATS: ${{ matrix.replicates }}
+        run: |
+          set -euo pipefail
+          cd "$M1_DIR"
+          python -m pip install -r requirements.txt
+          tar -xzf /tmp/m1-r-packages.tar.gz -C /tmp
+          mkdir -p "$RUNNER_TEMP/m1-frozen" "$RUNNER_TEMP/m1-repair"
+          tar -xzf "$RUNNER_TEMP/m1-bundle/m1-frozen-$M1_N.tar.gz" -C "$RUNNER_TEMP/m1-frozen"
+          export R_LIBS_USER=/tmp/m1-r-packages M1_SCORE_SO=/tmp/m1-r-packages/forest_scores.so
+          python src/study.py --jobs 1 --methods "$M1_METHOD" --by-n "$M1_N" --replicates $M1_REPEATS \
+            --frozen-inputs "$RUNNER_TEMP/m1-frozen" --out "$RUNNER_TEMP/m1-repair" \
+            --scratch "$RUNNER_TEMP/m1-worker" | tee "$RUNNER_TEMP/m1-repair/run.log"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m1-repaired-${{ matrix.id }}
+          path: ${{ runner.temp }}/m1-repair
+
+  archive:
+    if: always() && needs.prepare.result == 'success' && (needs.refit.result == 'success' || needs.prepare.outputs.needed == 'false')
+    needs: [prepare, refit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -35,23 +172,31 @@ jobs:
           github-token: ${{ github.token }}
           pattern: m1-*
           path: ${{ runner.temp }}/m1-parts
-      - name: Validate checkpoints and regenerate results
+      - uses: actions/download-artifact@v4
+        with:
+          name: m1-repair-plan
+          path: ${{ runner.temp }}/m1-plan
+      - if: needs.prepare.outputs.needed == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: m1-repaired-*
+          path: ${{ runner.temp }}/m1-repaired
+      - name: Verify and archive all planned results
         run: |
           set -euo pipefail
           cd "$M1_DIR"
           python -m pip install -r requirements.txt
-          parts="$RUNNER_TEMP/m1-parts"
           results="$RUNNER_TEMP/m1-results"
-          python src/summarize.py --inputs "$parts"/m1-* --out "$results"
+          combined="$RUNNER_TEMP/m1-combined"
+          python src/recover.py collect --parts "$RUNNER_TEMP/m1-parts" --repaired "$RUNNER_TEMP/m1-repaired" \
+            --plan-dir "$RUNNER_TEMP/m1-plan" --out "$combined"
+          python src/summarize.py --inputs "$combined/m1-verified" --out "$results"
           test -s "$results/REPORT.md"
           mkdir -p "$results/logs"
-          for p in "$parts"/m1-*; do
-            cp "$p/run.log" "$results/logs/${p##*/}.log"
+          for p in "$RUNNER_TEMP"/m1-parts/m1-* "$RUNNER_TEMP"/m1-repaired/m1-*; do
+            if [ -f "$p/run.log" ]; then cp "$p/run.log" "$results/logs/${p##*/}.log"; fi
           done
-          (
-            cd "$parts"
-            tar -czf "$results/fit-logs.tar.gz" m1-*/fit_logs
-          )
+          tar -czf "$results/fit-logs.tar.gz" -C "$combined" m1-verified/fit_logs superseded
           gzip -n -c "$results/replicates.csv" > "$results/replicates.csv.gz"
       - name: Commit verified results
         run: |

@@ -81,7 +81,7 @@ def summarize(in_dirs, out, allow_partial=False):
     values_8000 = ok[ok.n == 8000].pivot(index="rep", columns="method", values=["CQ", "GQ"])
     paired = []
     for m in ("Oracle", "ITR", "DTR", "RSF"):
-        if not {"QQ", m} <= set(values_8000["CQ"].columns):
+        if values_8000.empty or not {"QQ", m} <= set(values_8000["CQ"].columns):
             continue
         complete = values_8000.loc[:, pd.IndexSlice[["CQ", "GQ"], ["QQ", m]]].dropna()
         if complete.empty:
