@@ -1,0 +1,12 @@
+{
+  "median_loglog_gamma": 0.387120225696969,
+  "usable_sample_sizes": [
+    500,
+    1000,
+    2000,
+    4000,
+    8000
+  ],
+  "zero_median_sample_sizes": [],
+  "partial": true
+}

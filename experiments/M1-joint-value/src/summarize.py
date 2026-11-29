@@ -9,6 +9,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from report import manuscript_report
+
 METHODS = ("Oracle", "QQ", "ITR", "DTR", "RSF")
 LABEL = dict(Oracle="Oracle", QQ="Two-stage Q–Q", ITR="itrSurv",
              DTR="dtrSurv", RSF="CR-RSF-CIF")
@@ -86,6 +88,7 @@ def summarize(in_dirs, out, allow_partial=False):
     if paired:
         pd.DataFrame(paired).to_csv(out / "qnb_paired_n8000.csv", index=False, float_format="%.12g")
     make_figures(indicators.reset_index(), ok, qnb, out, bool((df.status == "PENDING").any()))
+    manuscript_report(out)
 
 
 def make_figures(summary, ok, qnb, out, partial):
