@@ -147,7 +147,7 @@ def make_figures(summary, ok, qnb, out, partial):
                    marker="D", s=16, color="#D55E00", label="95th percentile", zorder=3)
         ax.legend()
     ax.set(xticks=np.arange(1, 6), xticklabels=[f"{n:,}" for n in SIZES],
-           xlabel="Training sample size", ylabel=r"$sqrt{n},R_Q$ (months)")
+           xlabel="Training sample size", ylabel=r"$\sqrt{n}\,R_Q$ (months)")
     ax.grid(axis="y", alpha=.18)
     finish(fig, "figure2_standardized")
 
@@ -158,7 +158,7 @@ def make_figures(summary, ok, qnb, out, partial):
             ax.plot(curve.index, curve.values, color=COLOR[m], label=LABEL[m],
                     linestyle="--" if m == "Oracle" else "-", linewidth=1.55)
     ax.axhline(0, color=".65", linewidth=.75, zorder=0)
-    ax.set(xlim=(0, 2), xlabel=r"Overall quantile cost weight $w$", ylabel=r"Mean $mathrm{QNB}_w$ (months)")
+    ax.set(xlim=(0, 2), xlabel=r"Overall quantile cost weight $w$", ylabel=r"Mean $\mathrm{QNB}_w$ (months)")
     ax.legend(ncols=2)
     finish(fig, "figure3_net_benefit")
     (out / "rate.json").write_text(json.dumps({"median_loglog_gamma": gamma,

@@ -10,16 +10,44 @@ validate <- argv[[6]] == "1"
 if (method %in% c("DTR", "ITR")) dyn.load(Sys.getenv("M1_SCORE_SO"))
 cat("Starting", method, "n", nrow(train), "test", nrow(test), "\n")
 
+mean_forest_scores <- function(forest, data) {
+    if (any(forest@nCat != 0)) stop("Expected numeric predictors")
+    trees <- lapply(forest@trees, function(tree) list(tree$nodes, tree$mean))
+    .Call("forest_scores", trees, as.double(data$Z1), as.double(data$Z2))
+}
+
 predict_scores <- function(step, test) {
     strat <- step@survRF@strat
     if (length(strat) != 2 || !identical(as.numeric(step@txLevels), c(0, 1))) {
         stop("Unexpected treatment levels in native stratified forest")
     }
-    vapply(strat, function(forest) {
-        if (any(forest@nCat != 0)) stop("Expected numeric predictors")
-        trees <- lapply(forest@trees, function(tree) list(tree$nodes, tree$mean))
-        .Call("forest_scores", trees, as.double(test$Z1), as.double(test$Z2))
-    }, numeric(nrow(test)))
+    vapply(strat, mean_forest_scores, numeric(nrow(test)), data=test)
+}
+
+use_itr_mean_prediction <- function() {
+    pkg <- asNamespace("itrSurv")
+    predict_original <- get(".Predict", pkg)
+    criterion <- get(".CriticalValueCriterion", pkg)
+    time_count <- get(".NTimes", pkg)
+    empty_curves <- NULL
+    # The archived mean-only package omits per-tree curves. Its R predictor
+    # still allocates a zero time-by-subject matrix for each tree and scans
+    # every subject at every node. Preserve the single zero matrix used for
+    # training summaries and traverse the same stored trees for the means.
+    predict_mean <- function(object, newdata, ..., params) {
+        if (!is(object, "SurvRF") || !is.data.frame(newdata) ||
+            !identical(names(newdata), c("Z1", "Z2")) ||
+            !all(vapply(newdata, is.numeric, logical(1))) ||
+            !is.null(object@trees[[1L]]$Func) || criterion(params) != "mean") {
+            return(predict_original(object, newdata, ..., params=params))
+        }
+        dims <- as.integer(c(time_count(params), nrow(newdata)))
+        if (!identical(dim(empty_curves), dims)) {
+            empty_curves <<- matrix(0, nrow=dims[1L], ncol=dims[2L])
+        }
+        list(Func=empty_curves, mean=mean_forest_scores(object, newdata))
+    }
+    assignInNamespace(".Predict", predict_mean, ns="itrSurv")
 }
 
 pick <- function(s, tie, tie_function, maximize = TRUE) {
@@ -96,6 +124,7 @@ if (method == "DTR") {
     suppressPackageStartupMessages(library(dplyr))
     suppressPackageStartupMessages(library(itrSurv))
     print(packageVersion("itrSurv"))
+    if (!validate) use_itr_mean_prediction()
     times <- sort(unique(train$obs_time[train$D.0 == 1]))
     fit <- itrSurv::itrSurv(
         data=train[order(train$obs_time), ], endPoint="CR",

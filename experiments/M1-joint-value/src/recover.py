@@ -9,7 +9,7 @@ import shutil
 SIZES = (500, 1000, 2000, 4000, 8000)
 METHODS = ("Oracle", "QQ", "DTR", "RSF", "ITR")
 REPEATS = range(1, 501)
-ITR_WIDTH = {500: 100, 1000: 50, 2000: 25, 4000: 20, 8000: 8}
+ITR_WIDTH = {500: 100, 1000: 50, 2000: 25, 4000: 8, 8000: 2}
 
 
 def read(path):
@@ -73,8 +73,19 @@ def plan(parts, out):
             retry["-".join(map(str, key))] = reason
             grouped[n, m].append(r)
     jobs = []
+    # Leave as much of the six-hour runner limit as possible to each large
+    # fit. Only enlarge the largest batches when required by the matrix cap.
+    largest = (8000, "ITR")
+    other_jobs = 0
+    for (n, m), ids in grouped.items():
+        if (n, m) != largest:
+            width = ITR_WIDTH[n] if m == "ITR" else 50
+            other_jobs += (len(ids) + width - 1) // width
+    remaining_jobs = 256 - other_jobs
     for (n, m), ids in grouped.items():
         width = ITR_WIDTH[n] if m == "ITR" else 50
+        if (n, m) == largest and remaining_jobs > 0:
+            width = max(width, (len(ids) + remaining_jobs - 1) // remaining_jobs)
         for pos in range(0, len(ids), width):
             batch = ids[pos:pos + width]
             jobs.append(dict(n=n, method=m, replicates=" ".join(map(str, batch)),

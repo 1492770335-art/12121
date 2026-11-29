@@ -18,8 +18,9 @@ def manuscript_report(out: Path):
     q = stats.xs("QQ", level="method")
     first, last = (q.loc[n] for n in (500, 8000))
     all_qq = bool((q.OK == 500).all())
+    complete = completed == n_total
     out_lines = ["# M1 下个体化治疗规则的联合价值与方法比较", ""]
-    if completed < n_total:
+    if not complete:
         out_lines += [f"阶段结果。当前归档了 {completed:,}/{n_total:,} 条计划记录（包括 Oracle 与拟合失败）。"
                       f"其中 {failures:,} 条拟合失败。比较方法的 500 次重复尚未齐备。"
                       "各图中的对照曲线仅表示当前有效拟合。", ""]
@@ -33,6 +34,10 @@ def manuscript_report(out: Path):
         "各规则均在同一独立 100,000 人测试样本上，按真实条件分位数逐人取推荐治疗对应结局后求平均。"
         "总体中位数水平为 0.50，重点事件风险阈值为 0.10，评价窗为 36 个月，"
         "总体保护容忍量为 3 个月。",
+        "Oracle 在各协变量取值下先排除总体分位数比该患者最佳总体分位数低逾 3 个月的治疗，"
+        "在余下治疗中选择真实重点事件分位数最大者，"
+        "并列时优先选总体分位数较大的治疗，再并列则选择治疗 0。"
+        "本文规则对同一决策准则采用原因别 Cox 模型的估计量。",
         "",
         "表 1. 不同训练样本量下各规则的联合分位数价值，单位为月。"
         "V₀、V₁ 和 R_Q 汇报 Monte Carlo 均值，括号内为重复间标准差。"
@@ -53,6 +58,9 @@ def manuscript_report(out: Path):
                              " | ".join([*values, *quantiles]) + " |")
     out_lines += ["", "## 结果分析", ""]
     if all_qq:
+        medians = "、".join(f"{x:.2f}" for x in q.scaled_median)
+        tails = "、".join(f"{x:.2f}" for x in q.scaled_p95)
+        zero_count = int(q.RQ_zero.sum())
         out_lines += [
             f"联合价值随训练样本量增加而接近 Oracle。从 n=500 到 n=8000，"
             f"平均距离由 {first.RQ_mean:.3f} 月降至 {last.RQ_mean:.3f} 月，"
@@ -63,10 +71,9 @@ def manuscript_report(out: Path):
             "总体价值在较小样本时较高，仍需结合重点价值和联合距离解读。",
             "",
             f"以五档正中位数拟合的经验指数为 {rate['median_loglog_gamma']:.3f}。"
-            f"标准化距离的中位数由 {first.scaled_median:.2f} 变化至 {last.scaled_median:.2f}，"
-            f"第 95 百分位数由 {first.scaled_p95:.2f} 升至 {last.scaled_p95:.2f}。"
-            "图 1 和图 2 给出五档的完整变化。有限样本结果支持联合价值逐渐逼近 Oracle。"
-            "理论上界的经验诊断需从斜率和标准化分布共同解读。",
+            f"本文规则的逐次距离中有 {zero_count:,} 条为零，"
+            f"斜率使用的样本量为 {'、'.join(map(str, rate['usable_sample_sizes']))}。"
+            f"按训练样本量递增排列，标准化距离的中位数为 {medians}，第 95 百分位数为 {tails}。",
             "",
         ]
         gamma = rate["median_loglog_gamma"]
@@ -86,12 +93,22 @@ def manuscript_report(out: Path):
             row = last_methods.loc[m]
             comparisons.append(f"{LABEL[m]}采用{objectives[m]}，与本文相比，"
                                f"其总体和重点分位数价值差分别为 "
-                               f"{row.V0_mean - last.V0_mean:+.3f}、{row.V1_mean - last.V1_mean:+.3f} 月。")
+                               f"{row.V0_mean - last.V0_mean:+.3f}、{row.V1_mean - last.V1_mean:+.3f} 月，"
+                               f"联合距离中位数为 {row.RQ_median:.3f} 月。")
         out_lines += ["在 n=8000 时，" + "".join(comparisons) +
-                      "这些差异可以结合三类决策目标解释。各方法也使用了不同的拟合程序，本实验无法从中单独识别目标定义的影响。", ""]
-    else:
+                      "积分或固定时点的准则对风险随时间的变化赋予不同权重，"
+                      "即使总体结局相近，重点风险达到 10% 的时间也可能不同。"
+                      "本实验中的各规则同时具有不同的拟合程序，无法单独识别决策目标的影响。", ""]
+    elif not complete:
         out_lines += ["对照拟合仍在执行，现有重复数不足以评价比较方法的联合价值随样本量变化，"
                       "也不足以将实际差异归因于决策目标。", ""]
+    out_lines += [
+        "净收益按预设的 0、0.05、…、2.00 权重计算。"
+        "w=0 时只计重点分位数收益，权重每增加 1，"
+        "平均净收益就减少一个平均总体分位数代价的数值。"
+        "两规则的平均收益差决定净收益差的截距，平均代价差的相反数决定其斜率。",
+        "",
+    ]
     if last.OK == 500:
         oracle = last_methods.loc["Oracle"]
         dc, dg = last.CQ_mean - oracle.CQ_mean, last.GQ_mean - oracle.GQ_mean
@@ -110,16 +127,18 @@ def manuscript_report(out: Path):
             weight_range = f"{favored[0]:.2f} 至 {favored[-1]:.2f}" if len(favored) else "无"
             row = data.iloc[0]
             out_lines += [f"与 {LABEL[m]} 的 {int(row.paired_n)} 个完整配对中，"
-                          f"本文平均收益差为 {row.delta_G:+.3f} 月，代价差为 {row.delta_C:+.3f} 月。"
+                          f"本文平均收益差为 {row.delta_G:+.3f} 月，代价差为 {row.delta_C:+.3f} 月，"
+                          f"在 w=0、2 处的平均净收益差分别为 {data.iloc[0].delta_QNB:+.3f}、"
+                          f"{data.iloc[-1].delta_QNB:+.3f} 月。"
                           f"在预设网格上本文平均净收益较高的权重范围为 {weight_range}。", ""]
     out_lines += [
-        "[图 1. 联合分位数价值距离的双对数曲线](figure1_convergence.pdf)",
+        "[图 1. 联合分位数价值距离的双对数曲线](figure1_convergence.pdf) · [SVG](figure1_convergence.svg)",
         "",
-        "[图 2. 本文规则的标准化联合分位数价值距离](figure2_standardized.pdf)",
+        "[图 2. 本文规则的标准化联合分位数价值距离](figure2_standardized.pdf) · [SVG](figure2_standardized.svg)",
         "",
-        "[图 3. n=8000 时的分位数净收益](figure3_net_benefit.pdf)",
+        "[图 3. n=8000 时的分位数净收益](figure3_net_benefit.pdf) · [SVG](figure3_net_benefit.svg)",
         "",
-        "拟合失败与待完成条目见逐次 CSV。原始规则处方由拟合生成，评分使用真实 M1 分位数。"
+        "逐次拟合状态及错误记录见 [原始结果](replicates.csv.gz)。"
         "所有结果针对这一机制和固定的风险水平、时间窗及容忍量。",
     ]
     (out / "REPORT.md").write_text("\n".join(out_lines) + "\n", encoding="utf8")
