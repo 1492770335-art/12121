@@ -72,31 +72,24 @@ def plan(parts, out):
         if reason:
             retry["-".join(map(str, key))] = reason
             grouped[n, m].append(r)
-    jobs = []
-    # Leave as much of the six-hour runner limit as possible to each large
-    # fit. Only enlarge the largest batches when required by the matrix cap.
-    largest = (8000, "ITR")
-    other_jobs = 0
-    for (n, m), ids in grouped.items():
-        if (n, m) != largest:
-            width = ITR_WIDTH[n] if m == "ITR" else 50
-            other_jobs += (len(ids) + width - 1) // width
-    remaining_jobs = 256 - other_jobs
+    jobs, large_jobs = [], []
     for (n, m), ids in grouped.items():
         width = ITR_WIDTH[n] if m == "ITR" else 50
-        if (n, m) == largest and remaining_jobs > 0:
-            width = max(width, (len(ids) + remaining_jobs - 1) // remaining_jobs)
+        # A single n=8000 itrSurv fit can take 2.5 hours. Keep these in
+        # their own matrix so even 500 repairs can use two fits per runner.
+        matrix_jobs = large_jobs if (n, m) == (8000, "ITR") else jobs
         for pos in range(0, len(ids), width):
             batch = ids[pos:pos + width]
-            jobs.append(dict(n=n, method=m, replicates=" ".join(map(str, batch)),
-                             id=f"{m}-{n}-{batch[0]}"))
-    if len(jobs) > 256:
-        raise ValueError("Recovery plan exceeds GitHub Actions matrix capacity")
+            matrix_jobs.append(dict(n=n, method=m, replicates=" ".join(map(str, batch)),
+                                    id=f"{m}-{n}-{batch[0]}"))
+    if max(len(jobs), len(large_jobs)) > 256:
+        raise ValueError("A recovery matrix exceeds 256 jobs")
     out.mkdir(parents=True, exist_ok=True)
     write(out / "manifest.json", canonical)
     write(out / "training-hashes.json", hashes)
     write(out / "retry.json", retry)
     write(out / "matrix.json", {"include": jobs})
+    write(out / "large-matrix.json", {"include": large_jobs})
     print(f"Read {len(original)} checkpoints; {len(retry)} repairs among {len(expected)} expected")
 
 

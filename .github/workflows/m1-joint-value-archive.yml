@@ -23,6 +23,9 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      standard_needed: ${{ steps.plan.outputs.standard_needed }}
+      large_matrix: ${{ steps.plan.outputs.large_matrix }}
+      large_needed: ${{ steps.plan.outputs.large_needed }}
       needed: ${{ steps.plan.outputs.needed }}
     steps:
       - uses: actions/checkout@v4
@@ -44,6 +47,9 @@ jobs:
           cd "$M1_DIR"
           python src/recover.py plan --parts "$RUNNER_TEMP/m1-parts" --out "$RUNNER_TEMP/m1-plan"
           echo "matrix=$(jq -c . "$RUNNER_TEMP/m1-plan/matrix.json")" >> "$GITHUB_OUTPUT"
+          echo "standard_needed=$(jq '.include | length > 0' "$RUNNER_TEMP/m1-plan/matrix.json")" >> "$GITHUB_OUTPUT"
+          echo "large_matrix=$(jq -c . "$RUNNER_TEMP/m1-plan/large-matrix.json")" >> "$GITHUB_OUTPUT"
+          echo "large_needed=$(jq '.include | length > 0' "$RUNNER_TEMP/m1-plan/large-matrix.json")" >> "$GITHUB_OUTPUT"
           echo "needed=$(jq 'length > 0' "$RUNNER_TEMP/m1-plan/retry.json")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
@@ -108,14 +114,14 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
   refit:
-    if: needs.prepare.outputs.needed == 'true'
+    if: needs.prepare.outputs.standard_needed == 'true'
     needs: [prepare, input-artifact]
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
-    steps:
+    steps: &refit_steps
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -144,6 +150,7 @@ jobs:
           name: native-r-runtime
           path: /tmp
       - name: Refit affected repeats on the shared frozen inputs
+        timeout-minutes: 335
         env:
           M1_N: ${{ matrix.n }}
           M1_METHOD: ${{ matrix.method }}
@@ -165,9 +172,22 @@ jobs:
           name: m1-repaired-${{ matrix.id }}
           path: ${{ runner.temp }}/m1-repair
 
+  refit-large:
+    if: needs.prepare.outputs.large_needed == 'true'
+    needs: [prepare, input-artifact]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.large_matrix) }}
+    steps: *refit_steps
+
   archive:
-    if: always() && needs.prepare.result == 'success' && (needs.refit.result == 'success' || needs.prepare.outputs.needed == 'false')
-    needs: [prepare, refit]
+    if: >-
+      always() && !cancelled() && needs.prepare.result == 'success' &&
+      (needs.refit.result == 'success' || needs.prepare.outputs.standard_needed == 'false') &&
+      (needs.refit-large.result == 'success' || needs.prepare.outputs.large_needed == 'false')
+    needs: [prepare, refit, refit-large]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
