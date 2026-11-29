@@ -7,10 +7,54 @@ on:
 
 permissions:
   contents: write
+  actions: write
+
+concurrency:
+  group: m1-joint-value-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  build-r:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: experiments/M1-joint-value
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.5.0'
+          use-public-rspm: true
+      - name: Build pinned native estimators
+        run: |
+          mkdir -p ~/.R "/tmp/m1-r-packages" "/tmp/m1-r-sources"
+          printf 'FCFLAGS += -fallow-argument-mismatch -ffree-line-length-none\nFFLAGS += -fallow-argument-mismatch -ffree-line-length-none\n' > ~/.R/Makevars
+          export R_LIBS_USER=/tmp/m1-r-packages
+          Rscript -e 'install.packages(c("survival","dplyr","data.tree","DiagrammeR"), Ncpus=2L); stopifnot(all(sapply(c("survival","dplyr","data.tree","DiagrammeR"), requireNamespace, quietly=TRUE)))'
+          curl -fsSL --retry 4 https://codeload.github.com/cran/dtrSurv/tar.gz/008a1d9042159423d754ed0ce627b5d30b3ddcfc | tar -xz -C /tmp/m1-r-sources
+          curl -fsSL --retry 4 https://codeload.github.com/cran/randomForestSRC/tar.gz/8d20cdd4757563b6a3824736dab77cbfe118619b | tar -xz -C /tmp/m1-r-sources
+          curl -fsSL --retry 4 https://codeload.github.com/cwzhou/itrSurv/tar.gz/bb1f3755acef82acec06d3324b812a5831cc0788 | tar -xz -C /tmp/m1-r-sources
+          python src/prepare_itr_scores.py /tmp/m1-r-sources/itrSurv-*
+          find /tmp/m1-r-sources -type f \( -name '*.o' -o -name '*.so' -o -name '*.mod' \) -delete
+          for p in /tmp/m1-r-sources/*; do R CMD INSTALL --preclean --no-multiarch "$p"; done
+          Rscript -e 'stopifnot(all(sapply(c("dtrSurv","randomForestSRC","itrSurv"), requireNamespace, quietly=TRUE)))'
+          (cd src && R CMD SHLIB forest_scores.c)
+          cp src/forest_scores.so /tmp/m1-r-packages/
+          tar -czf /tmp/m1-r-packages.tar.gz -C /tmp m1-r-packages
+      - name: Release runners from the superseded attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel 46231478785 --repo "$GITHUB_REPOSITORY" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-r-runtime
+          path: /tmp/m1-r-packages.tar.gz
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
@@ -30,9 +74,9 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               print("matrix=" + json.dumps({"include": jobs}), file=f)
   fit:
-    needs: plan
+    needs: [plan, build-r]
     timeout-minutes: 360
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -52,22 +96,14 @@ jobs:
         with:
           r-version: '4.5.0'
           use-public-rspm: true
-      - name: Set up numerical dependencies
-        env:
-          M1_METHOD: ${{ matrix.method }}
-        run: |
-          python -m pip install -r requirements.txt
-          test "$M1_METHOD" != "Oracle QQ" || exit 0
-          mkdir -p ~/.R
-          printf 'FCFLAGS += -fallow-argument-mismatch -ffree-line-length-none\nFFLAGS += -fallow-argument-mismatch -ffree-line-length-none\n' > ~/.R/Makevars
-          if [ "$M1_METHOD" = "DTR" ]; then
-            Rscript -e 'install.packages(c("survival","remotes")); remotes::install_github("cran/dtrSurv@008a1d9042159423d754ed0ce627b5d30b3ddcfc", upgrade="never")'
-          elif [ "$M1_METHOD" = "ITR" ]; then
-            Rscript -e 'install.packages(c("survival","dplyr","remotes")); remotes::install_github("cwzhou/itrSurv@bb1f3755acef82acec06d3324b812a5831cc0788", upgrade="never")'
-          else
-            Rscript -e 'install.packages(c("survival","remotes")); remotes::install_github("cran/randomForestSRC@8d20cdd4757563b6a3824736dab77cbfe118619b", upgrade="never")'
-          fi
-          (cd src && R CMD SHLIB forest_scores.c)
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        if: matrix.id != 'qq'
+        with:
+          name: native-r-runtime
+          path: /tmp
+      - run: tar -xzf /tmp/m1-r-packages.tar.gz -C /tmp
+        if: matrix.id != 'qq'
       - name: Fit assigned repeats
         env:
           M1_METHOD: ${{ matrix.method }}
@@ -75,11 +111,11 @@ jobs:
           M1_FIRST: ${{ matrix.first }}
           M1_LAST: ${{ matrix.last }}
         run: |
-          export M1_SCORE_SO="$PWD/src/forest_scores.so"
+          export R_LIBS_USER=/tmp/m1-r-packages M1_SCORE_SO=/tmp/m1-r-packages/forest_scores.so
           set -o pipefail
           mkdir -p shard
           m1_jobs=2
-          if [ "$M1_METHOD" = ITR ] && [ "$M1_N" -ge 4000 ]; then m1_jobs=1; fi
+          if [ "$M1_METHOD" = ITR ] || [ "$M1_N" = 8000 ]; then m1_jobs=1; fi
           python src/study.py --jobs "$m1_jobs" --methods $M1_METHOD --by-n $M1_N --start "$M1_FIRST" --stop "$M1_LAST" --out shard --scratch worker | tee shard/run.log
       - uses: actions/upload-artifact@v4
         if: always()
@@ -90,7 +126,7 @@ jobs:
   collect:
     if: always() && needs.fit.result != 'cancelled'
     needs: fit
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
