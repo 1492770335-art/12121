@@ -131,11 +131,36 @@ $G_Q$ 为重点阈值时间相对基准的平均延后，$C_Q$ 为总体分位�
 平均损失。主表取 $w=1$，两个时间变化按月等权。净收益为正表示
 给定权重下的重点收益超过总体代价，基准的净收益为 0。
 
+\paragraph{LK16-02 的模型参照量}
+观察队列中的每名患者只提供实际接受治疗时的结局记录。
+实证评分在每个训练折另行拟合按治疗臂分层的原因别 Cox 模型。
+对验证折患者 $i$ 的两种治疗计算折外预测分位数
+$\widehat q_{ij}(a)$。对一条规则的折外推荐 $d_i$，记
+$\widehat V_j(d)=N^{-1}\sum_{i=1}^N\widehat q_{ij}(d_i)$，
+并令 $\widehat V_Q(d)=(\widehat V_0(d),\widehat V_1(d))^\top$。
+从同一组折外曲线生成两条参照规则。$\widehat d_{\delta,\mathrm{ref}}$
+按 3 月容忍量执行两阶段选择，$\widehat d_{0,\mathrm{ref}}$ 选择
+预测总体分位数最大的治疗并沿用原并列处理。实证表报告
+\[
+\begin{aligned}
+\widehat R_{Q,\mathrm{ref}}(d)
+ &= \|\widehat V_Q(d)-\widehat V_Q(\widehat d_{\delta,\mathrm{ref}})\|_2,\\
+\widehat{\mathrm{QNB}}_{w,\mathrm{ref}}(d)
+ &= \{\widehat V_1(d)-\widehat V_1(\widehat d_{0,\mathrm{ref}})\}
+  - w\{\widehat V_0(\widehat d_{0,\mathrm{ref}})-\widehat V_0(d)\}.
+\end{aligned}
+\]
+距离衡量两项平均预测分位数与模型两阶段参照的差距。
+净收益依赖共同基准和权重。在同一模型及权重下比较两条规则时，
+共同基准项相消，净收益差等于重点分位数差加 $w$ 倍总体分位数差。
+以 $w=1$ 为例，Q--Q 的重点分位数相对基准平均变化为 $-1.463$ 月，
+总体分位数代价为 $1.093$ 月，净收益为 $-2.556$ 月。
+
 \paragraph{推荐一致率}
 两张 M1 表均报告
 $100\,N^{-1}\sum_{i=1}^N\mathbf{1}\{d(Z_i)=d_\delta^*(Z_i)\}$，
 参照为真值两阶段规则。LK16-02 的个体最优治疗不可观测，
-两张实证表使用折外模型两阶段参考计算相同形式的逐人一致率。
+两张实证表使用 $\widehat d_{\delta,\mathrm{ref}}$ 计算相同形式的逐人一致率。
 
 \section{代码复核与人群差异}
 
@@ -283,7 +308,7 @@ RMET 和重点 CIF 的评价窗均为 36 月。扩展部分的两条真值参考
 \colhead{重点分位数}{月} &
 \colhead{RMET}{月} &
 \colhead{重点 CIF}{\%} &
-\colhead{$R_Q\downarrow$}{月} &
+\colhead{$\widehat R_{Q,\mathrm{ref}}\downarrow$}{月} &
 \colhead{模型参考一致率}{\%} \\
 \midrule
 本文 Q--Q & 27.41 & 10.05 & 21.69 & 20.96 & 2.672 & 74.03 \\
@@ -295,8 +320,8 @@ CR-RSF-CIF & 21.17 & 16.90 & 19.72 & 16.14 & 8.398 & 42.96 \\
 \par\smallskip
 \begin{minipage}{\linewidth}\footnotesize
 表中为 50 次完整配对中心五折的重复均值。
-每次以五个验证折汇总全部 2,266 名患者的折外模型评分。模型参考一致率以
-同次折外模型的两阶段规则为参照。
+每次以五个验证折汇总全部 2,266 名患者的折外模型评分。
+距离和推荐一致率均以同次折外模型的两阶段规则为参照。
 \end{minipage}
 \end{table}
 
@@ -358,7 +383,7 @@ RMET 和重点 CIF 的评价窗均为 36 月。扩展部分的两条真值参考
 \colhead{重点分位数}{月} &
 \colhead{RMET}{月} &
 \colhead{重点 CIF}{\%} &
-\colhead{$\mathrm{QNB}_1\uparrow$}{月} &
+\colhead{$\widehat{\mathrm{QNB}}_{1,\mathrm{ref}}\uparrow$}{月} &
 \colhead{模型参考一致率}{\%} \\
 \midrule
 本文 Q--Q & 27.41 & 10.05 & 21.69 & 20.96 & $-2.556$ & 74.03 \\
@@ -370,8 +395,8 @@ CR-RSF-CIF & 21.17 & 16.90 & 19.72 & 16.14 & $-1.947$ & 42.96 \\
 \par\smallskip
 \begin{minipage}{\linewidth}\footnotesize
 表中为 50 次完整配对中心五折的重复均值。
-每次以五个验证折汇总全部 2,266 名患者的折外模型评分。模型参考一致率以
-同次折外模型的两阶段规则为参照。
+每次以五个验证折汇总全部 2,266 名患者的折外模型评分。
+净收益基准为折外模型的总体分位数基准。推荐一致率以折外模型的两阶段规则为参照。
 \end{minipage}
 \end{table}
 
