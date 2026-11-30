@@ -1,0 +1,154 @@
+\section*{Proofs}
+
+\paragraph{Identification of the prefix.}
+Write \(H_a(t)=P(X\ge t\mid Z=z,A=a)\). The observed cause measure
+\(P(X\in dt,\Delta=1,J=j\mid Z=z,A=a)\) equals
+\(P(C\ge t\mid Z=z,A=a)dF_{ja}(t)\). Also
+\(H_a(t)=P(C\ge t\mid Z=z,A=a)P(T\ge t\mid Z=z,A=a)\).
+Thus the cause-specific hazard measure is identified by dividing the
+first measure by \(H_a(t)\) on its positive support. For their sum
+\(\Lambda_0\), the standard survival product integral solves
+\(dS=-S(t-)d\Lambda_0(t)\), with \(S(0-)=1\). Hence
+\(F_{ja}(t)=\int_{[0,t]}S(v-)d\Lambda_j(v)\).
+If survival has been exhausted in the prefix, the CIFs are constant
+thereafter. The formula uses the event-first convention at ties and
+the cumulative transition construction of Aalen and Johansen (1978).
+When \(C\le h_a<L\), even a tail after \(h_a\) of positive mass changes
+no distribution of \((X,\Delta,\Delta J)\). The same independent
+censoring law and the same treatment law can be used for each
+completion. The two potential event pairs can be coupled, for example
+independently conditional on \(Z\), before drawing treatment; thus
+there is no cross-arm obstruction to the examples below. A competing
+first event contributes to the other CIF and is not a censoring time.
+
+\begin{proof}[Proof of Lemma~\ref{lem:range}]
+A crossing in the observed prefix fixes the capped score. An
+unresolved threshold is strictly above its prefix CIF value. Right
+continuity then rules out a first crossing with infimum \(h<L\).
+There is residual mass \(s=1-F_0(h)\). The largest possible final
+priority CIF is \(F_1(h)+s=1-F_2(h)\), attained by allocating all
+residual mass to cause 1. If \(r_1=p_1-F_1(h)>s\), the score must be
+\(L\). If \(r_1\le s\), assigning \(r_1\) at any time
+\(t\in(h,L)\) gives the stated interior priority score. With an
+unresolved total score, \(r_0=p_0-F_0(h)<s\), so assigning \(r_0\)
+at such a time similarly attains an arbitrary total score.
+No events until after \(L\) realizes \(L\) for all unresolved scores
+at once. When only one score varies, those constructions preserve the
+fixed other score, either by its known crossing or by impossibility.
+
+Suppose both scores vary. If the priority score occurs at \(v<L\),
+then \(F_1(v)-F_1(h)\ge r_1\). Consequently \(q_0\le v\) when
+\(r_1\ge r_0\). This also imposes \(q_0\le q_1\) if \(q_1=L\)
+because \(q_0\le L\). Conversely, consider specified scores \(u,v\).
+If \(u=v<L\), put \(r_1\) of cause 1 and \((r_0-r_1)_+\) of cause 2
+at that time; the total mass is at most \(s\). If \(u=v=L\), put no
+mass in the remaining window.
+
+If \(v<u\) and \(r_1<r_0\), put \(r_1\) of cause 1 at \(v\),
+then \(r_0-r_1\) of cause 2 at \(u\) when \(u<L\); omit the second
+addition when \(u=L\). If \(u<v\) and \(r_1>r_0\), put \(r_0\) of
+cause 1 at \(u\), and add \(r_1-r_0\) of cause 1 at \(v\) when
+\(v<L\). If \(u<v\) and \(r_1\le r_0\), choose
+\(0<\epsilon<\min\{r_1,s-r_0\}\), put \(r_1-\epsilon\) of cause 1
+and \(r_0-r_1+\epsilon\) of cause 2 at \(u\), adding
+\(\epsilon\) of cause 1 at \(v\) when \(v<L\).
+Each construction preserves the preceding CIFs and uses at most
+the residual mass; put unused mass beyond \(L\). It gives precisely
+the claimed range. The upper corner is realized by no tail event
+before or at \(L\). For the lower-corner construction, put all
+residual mass as cause 1 at \(h+\eta<L\); every variable endpoint
+crosses, while fixed endpoints stay fixed.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:action}]
+Write \(d(q)=a\) if and only if either \(q_{0a}>q_{0b}+\delta\),
+or both arms are eligible and \((q_{1a},q_{0a},-a)\) is
+lexicographically larger. If only \(b\) is eligible, \(a\) loses.
+This partitions the lines \(q_{0a}-q_{0b}\) at \(-\delta,\delta\)
+with both endpoints included in the middle part. Increasing \(q_{0a}\)
+or \(q_{1a}\), or decreasing their counterparts of arm \(b\), preserves
+\(d(q)=a\). In the middle part this follows from lexicographic order;
+crossing the upper endpoint makes \(a\) the sole eligible arm. Such
+moves cannot move from the middle part into sole eligibility of \(b\).
+
+If any compatible completion selects \(a\), set its scores to the joint
+upper corner and select \(\eta\) small enough that each variable lower
+coordinate of \(b\) is weakly below its previous score. Finite dimensionality
+and the strictly open lower endpoints allow the same \(\eta\) for both.
+Both pairs are realized by Lemma~\ref{lem:range}. Monotonicity gives \(a\)
+for all smaller \(\eta\). Conversely, a positive \(\eta\) giving \(a\)
+uses compatible pairs. The argument applies also when the starting
+pair comes from the product of its true marginal projections.
+Since \(u_{0b}\) is attainable and \(l_{0a}\) can be approached, the
+supremum discrepancy \(q_{0b}-q_{0a}\) is \(u_{0b}-l_{0a}\).
+A closed upper tolerance constraint holds for all completions exactly
+when this supremum is at most \(\delta\). Possible eligibility is
+checked by maximizing \(q_{0a}\) and minimizing \(q_{0b}\). At equality
+the minimum must be attained, proving the last assertion.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:cost}]
+If both arms are eligible, maximizing priority gives \(W=0\).
+If only \(a\) is eligible (i.e.\ \(q_{0a}>q_{0b}+\delta\)),
+then \(W=(q_{1b}-q_{1a})_+\). If \(u_{0a}\le k_a\),
+this branch is impossible. Otherwise, for every point of the
+joint range of \(a\) with \(q_{0a}>k_a\), one can take
+\(q_{1b}=u_{1b}\) and \(q_{0b}\) arbitrarily close to \(l_{0b}\)
+to preserve \(q_{0a}>q_{0b}+\delta\). Indeed the low-total/high-priority
+corner (or its lower-endpoint limit) of \(b\) is allowed in the product
+case and in the triangle, where \(q_{0b}\le q_{1b}\) and
+\(u_{1b}=L\). It follows that the directed supremum equals
+\((u_{1b}-\inf\{q_{1a}:q_{0a}>k_a\})_+\). In a rectangle,
+varying one coordinate leaves the other unchanged so this infimum is
+\(l_{1a}\). In the triangle, \(q_{1a}\ge q_{0a}>k_a\) and
+\(q_{1a}>h_a=l_{1a}\). Along \(q_{1a}=q_{0a}\) approach
+\(\max(h_a,k_a)\) from above, which is possible since \(u_{0a}>k_a\).
+Combining the two directed branches and zero yields the result.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:learning}]
+Choose the tail witnesses for labels 0 and 1 in
+Theorem~\ref{thm:action}; the prefix argument gives a common
+observed distribution. Under that distribution the two error
+probabilities for any binary decision sum to one even with external
+randomization. If the random set covers each of the two labels with
+probability at least \(1-\alpha\), then their intersection event
+has probability at least \(1-2\alpha\) by the union bound.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:band}]
+In each sampled cell and endpoint, map a recorded event of the relevant
+type to its event time and all other observations to the common value
+\(L+1\). Use any recorded event for the total endpoint. This ordinary
+scalar random variable has the desired CIF over \([0,h_a]\). The
+Dvoretzky--Kiefer--Wolfowitz inequality with Massart's constant and
+a union bound over \(M\) give simultaneous coverage of the prefixes.
+The union bound permits dependence among the two cause-specific
+CIFs and their sum. Under balanced allocation or conditional on observed
+cell counts in i.i.d.\ stratified sampling the cell observations have
+their appropriate i.i.d.\ conditional laws. Inversion of an upper
+CIF curve gives a lower possible first crossing, and inversion of a
+lower curve gives an upper possible crossing. When the upper prefix
+has no crossing, every compatible crossing after the prefix is strictly
+later than \(h_a\) when \(h_a<L\); when the lower prefix has no crossing, the cap \(L\)
+still bounds any target score. The optional priority collapse follows
+from \(F_1(t)\le1-F_2(h_a)\) for \(t\ge h_a\); when \(h_a=L\) a
+collapse also follows from the other band inversions in the no-crossing
+case. Thus all completions' scores are contained. Monotonicity
+permits computing the image of the rectangles by exact corners or
+one-sided limits at open endpoints. Every arm satisfying protection in the rectangle satisfies
+it throughout the actual completion set.
+\end{proof}
+
+\paragraph{Cited tools.}
+O. O. Aalen and S. Johansen, 1978, \emph{An empirical transition
+matrix for non-homogeneous Markov chains based on censored
+observations}, Scandinavian Journal of Statistics 5, 141--150.
+\href{https://www.jstor.org/stable/4615704}{JSTOR}.
+P. Massart, 1990,
+\emph{The tight constant in the Dvoretzky--Kiefer--Wolfowitz inequality},
+Annals of Probability 18, 1269--1283.
+\href{https://doi.org/10.1214/aop/1176990746}{DOI}.
+The sharp range and opportunity-cost arguments are constructive and
+do not rely on quantile differentiability, a proportional hazards
+model, or a margin exponent.

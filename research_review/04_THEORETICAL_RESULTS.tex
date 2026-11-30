@@ -1,0 +1,118 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,amsthm,hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newcommand{\D}{\mathcal D}
+\newcommand{\Sset}{\mathcal S}
+\newcommand{\reals}{\mathbb R}
+\newcommand{\one}{\mathbf 1}
+\title{Research notes on follow-up support and two-stage quantile decisions}
+\date{}
+\begin{document}
+\maketitle
+
+Fix a covariate value \(z\) where the required conditional laws are defined.
+There are two baseline treatments \(a=0,1\). Under treatment \(a\), let
+\(F_{1a},F_{2a}\) be the cumulative incidence functions (CIFs) of the two
+mutually exclusive first events and \(F_{0a}=F_{1a}+F_{2a}\).
+Assume \(0<p_j<1\) for \(j=0,1\), \(0<\delta<L<\infty\).
+Write \(q_{ja}=\min\{L,\inf\{t\ge0:F_{ja}(t)\ge p_j\}\}\) with
+\(\inf\varnothing=\infty\). Given the four scores, let \(d(q)\) maximize
+\((q_{1a},q_{0a},-a)\) in lexicographic order over arms with
+\(q_{0a}\ge q_{0b}-\delta\), \(b=1-a\).
+
+Under consistency, treatment exchangeability and positivity at \(z\), and
+conditional independence of censoring and the first event pair, the two CIFs
+are identified through any \(h_a\le L\) with positive censoring support
+through \(h_a\). If \(h_a<L\), take this endpoint to be included and assume
+\(P(C>h_a\mid Z=z,A=a)=0\), so the observed data leave the event law beyond
+\(h_a\) unrestricted. When \(h_a=L\) the scores already follow from the
+identified prefix. Allow all right-continuous cumulative incidence tails
+from nonnegative subprobability measures whose total mass is at most one.
+Across arms there are no restrictions on the observable marginal tails.
+No estimate of either censoring endpoint is assumed in the statements.
+
+\begin{lemma}[Joint range of capped scores within an arm]\label{lem:range}
+Suppress \(a\). If a score crosses its threshold at or before \(h\), its
+range \(I_j\) is its observed singleton. At \(h=L\) use the capped value
+for any remaining score. For \(h<L\), an unresolved score \(j=0\) ranges
+over \((h,L]\). For an unresolved \(j=1\), the range is \(\{L\}\) if
+\(p_1>1-F_2(h)\) and \((h,L]\) otherwise. Set \(l_j=\inf I_j,\ u_j=\sup I_j\).
+
+If both intervals are \((h,L]\), let \(r_j=p_j-F_j(h)>0\).
+For \(r_1\ge r_0\) the sharp joint range is
+\(\{(q_0,q_1)\in(h,L]^2:q_0\le q_1\}\). In every other case it is
+\(I_0\times I_1\). The upper corner \((u_0,u_1)\) belongs to the joint range.
+For each sufficiently small \(\eta>0\), so does the pair whose \(j\)th
+coordinate is \(l_j+\eta\) when \(I_j=(h,L]\) and \(l_j\) otherwise.
+\end{lemma}
+
+\begin{theorem}[Sharp action and protection sets]\label{thm:action}
+Let \(\D\) contain the labels taken by \(d(q)\) over all compatible tails.
+Let \(\Sset\) contain arms that meet the protection constraint for every
+compatible tail. For each \(a\) with \(b=1-a\),
+\[
+ a\in\D\quad\Longleftrightarrow\quad
+ d\big((u_{0a},u_{1a}),(l_{0b}+\eta e_{0b},l_{1b}+\eta e_{1b})\big)=a
+ \quad\text{for all sufficiently small }\eta>0,
+\]
+where \(e_{jb}=\one\{I_{jb}=(h_b,L]\}\) and the input pairs occupy their
+original treatment positions. Equivalently use the projections \(I_{ja}\)
+with their actual endpoints to compute \(\D\). The strictness of a lower
+endpoint can affect \(\D\). Moreover
+\[
+ a\in\Sset \quad\Longleftrightarrow\quad u_{0b}-l_{0a}\le\delta.
+\]
+The possible eligibility condition is \(u_{0a}-l_{0b}>-\delta\), or
+equality with \(l_{0b}\in I_{0b}\).
+\end{theorem}
+
+\begin{theorem}[Sharp upper opportunity cost of protection]\label{thm:cost}
+For a completion define the sacrifice relative to unrestricted priority as
+\(W(q)=\max_a q_{1a}-q_{1,d(q)}\). For a directed pair \((a,b)\), put
+\(k_a=l_{0b}+\delta\).
+If \(u_{0a}\le k_a\), set \(s_a=0\). Otherwise set
+\[
+ s_a=(u_{1b}-m_a)_+,\qquad
+ m_a=\begin{cases}
+   \max\{l_{1a},k_a\},&\text{in the triangular joint range of Lemma~\ref{lem:range},}\\
+   l_{1a},&\text{in the product range.}
+ \end{cases}
+\]
+The supremum of \(W(q)\) over observed-law-compatible tails is
+\(\max_{a\in\{0,1\}}s_a\). The bound can be approached without attaining it
+at an open endpoint. Using separate score ranges preserves
+Theorem~\ref{thm:action} and can strictly inflate this bound.
+\end{theorem}
+
+\begin{corollary}[Limits of learning an ambiguous label]\label{cor:learning}
+At a fixed stratum with \(\D=\{0,1\}\), there are full laws with identical
+observed-data laws, including the censoring distribution, with opposite
+Oracle labels in that stratum. Any estimator returning one of the two
+labels has worst-case label error at least \(1/2\) over these two laws for
+every sample size. Any random set with at least \(1-\alpha\) coverage for
+the fixed label under both laws returns both labels with probability at
+least \(1-2\alpha\). The scope is the chosen covariate stratum and
+treatment support.
+\end{corollary}
+
+\begin{corollary}[A confidence construction for known administrative cutoffs]\label{cor:band}
+For finite strata and known administrative \(C=h_a(z)\le L\), observe all
+events up to each cutoff without earlier dropout. Condition on the
+positive sample size \(m\) in each treatment by stratum cell. With \(M\)
+cell--endpoint combinations for \(j=0,1,2\), use an empirical CIF band of
+half-width \(e(m)=\sqrt{\log(2M/\alpha)/(2m)}\) over each prefix. Derive
+outer score intervals by inverting the upper band for the lower score and
+the lower band for the upper score, using \(h_a\) and \(L\) respectively
+when no prefix crossing exists. When the upper band has no crossing
+and \(h_a<L\), the lower score endpoint \(h_a\) can be kept open.
+Set the priority interval to \(\{L\}\) if
+the lower cause--2 band at \(h_a\) exceeds \(1-p_1\).
+With probability at least \(1-\alpha\) simultaneously over the strata,
+the image of these rectangles contains \(\D\), and the arms satisfying
+protection for the entire rectangle belong to \(\Sset\).
+\end{corollary}
+
+\input{05_COMPLETE_PROOFS.tex}
+\end{document}
