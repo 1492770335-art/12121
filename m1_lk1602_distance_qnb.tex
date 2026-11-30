@@ -4,7 +4,6 @@
 \usepackage{amsmath,amssymb,booktabs,float,hyperref}
 \hypersetup{hidelinks}
 \newcommand{\colhead}[2]{\shortstack{#1\\#2}}
-\newcommand{\NA}{\textemdash}
 \setlength{\emergencystretch}{2em}
 
 \title{竞争风险治疗规则的联合分位数距离与净收益}
@@ -58,14 +57,28 @@ LK16-02 为 CIBMTR 的移植观察性登记。沿用原分析范围，纳入
 \href{https://cibmtr.org/Manuscript/a020h00001F1sihAAB/P-5370}{CIBMTR 数据说明}，
 \href{https://doi.org/10.1016/j.bbmt.2020.09.026}{原临床研究}。
 
-本轮实证设为 50 次重复中心五折。每次以中心为单位重新划分，
+原始数据由美国国际血液与骨髓移植研究中心（CIBMTR）收集。
+CIBMTR 主要获美国国家癌症研究所公共卫生服务项目 U24CA076518、
+美国国家心肺血液研究所、国家过敏与传染病研究所、卫生资源和服务管理局、
+海军研究办公室、NMDP 及威斯康星医学院支持。CIBMTR 未参与本次
+分析的设计、数据分析、结果解释或稿件撰写。
+
+本轮实证完成 50 次重复中心五折。每次将全部中心重新划分为五折，
 四种方法共用训练和留出折。每名患者每次获得一条折外推荐，
 合并同次五折的逐人结果后计算指标，再对完成配对的重复等权汇总。
 在每个外层训练折另行拟合按治疗臂分层的原因别 Cox 评价模型。
 对留出的患者预测两臂曲线，用同一评价模型评分四种推荐，并从
 同一组曲线生成两阶段参考规则和总体分位数基准。真实表中的分位数、
 RMET、CIF、距离、净收益和推荐一致率均按此模型参照解释。
-这批逐人数据和新版折外记录在本轮尚未取得。
+折内协变量包括移植年龄、性别、KPS、HCT-CI、DRI、移植前缓解状态、
+供者类型、移植物来源、CMV 状态和移植年份。Q--Q 的原因别 Cox
+包含治疗与年龄组、较高风险 DRI、HCT-CI 至少为 3 的交互项。
+共同评价模型在每个治疗臂分别拟合两类原因别危险率。itrSurv 和
+dtrSurv 使用原生预测接口，软件版本分别为 0.1.0 和 1.5。
+CR-RSF-CIF 使用 randomForestSRC 3.10.0。
+官方 P-5370 的文件校验和及队列筛选已经核对，50 次中心五折完成配对。
+每次中心划分、所有患者折外覆盖与事件概率守恒均通过核验。
+\href{https://github.com/1492770335-art/12121/tree/0a688efd6c9f228e188bb541399198921be040a4/experiments/LK16-02-official}{官方数据复算代码及源文件核验}。
 
 \section{规则与评价指标}
 
@@ -192,7 +205,21 @@ MAC 到 RIC/NMA 和 RIC/NMA 到 MAC 的两个改荐方向。
 在改荐者中用共同模型分别比较两治疗的总体分位数、重点分位数、
 RMET 和 NRM CIF，并记录对应的总体 3 月可行性。
 同一组病例在重复中的记录保留共同患者和中心标识供配对汇总。
-历史分层推荐率缺少同一批逐人配对记录，50 次中心五折实证结果待复算。
+在所有 50 次完整配对重复中，每名患者每次得到一次折外推荐。
+itrSurv 的最高分歧率见于低中 DRI、61--65 岁组（373 例），为 43.17\%。该组以RIC/NMA 改为 MAC为主，占组内 30.47\%。
+dtrSurv 的最高分歧率见于低中 DRI、61--65 岁组（373 例），为 36.83\%。该组以RIC/NMA 改为 MAC为主，占组内 21.88\%。
+CR-RSF-CIF 的最高分歧率见于低中 DRI、51--60 岁组（978 例），为 74.35\%。该组以RIC/NMA 改为 MAC为主，占组内 73.91\%。
+两种改荐方向在部分亚组中反转。在高或极高 DRI、51--60 岁组，
+由对照的 MAC 改为 Q--Q 的 RIC/NMA 的比例为 itrSurv 的
+21.60\% 和 dtrSurv 的 26.16\%，反向比例为
+12.56\% 和 8.35\%。
+低中 DRI、51--60 岁组中，CR-RSF-CIF 推荐 RIC/NMA、
+Q--Q 改荐 MAC 的患者按共同模型评分时，总体分位数平均延后
+10.07 月，重点分位数平均提前 8.87 月，
+36 月 RMET 增加 3.12 月，36 月 NRM CIF 增加
+6.63 个百分点。
+上述改荐率按同一患者的两条规则配对计算。两种改荐方向均以该亚组人数为分母。
+\href{https://github.com/1492770335-art/12121/blob/0a688efd6c9f228e188bb541399198921be040a4/experiments/LK16-02-official/results/main-1-50.json}{四法和六个亚组的完整汇总}。
 
 \clearpage
 \section{实验结果}
@@ -259,16 +286,17 @@ RMET 和重点 CIF 的评价窗均为 36 月。扩展部分的两条真值参考
 \colhead{$R_Q\downarrow$}{月} &
 \colhead{模型参考一致率}{\%} \\
 \midrule
-本文 Q--Q & \NA & \NA & \NA & \NA & \NA & \NA \\
-itrSurv & \NA & \NA & \NA & \NA & \NA & \NA \\
-dtrSurv & \NA & \NA & \NA & \NA & \NA & \NA \\
-CR-RSF-CIF & \NA & \NA & \NA & \NA & \NA & \NA \\
+本文 Q--Q & 27.41 & 10.05 & 21.69 & 20.96 & 2.672 & 74.03 \\
+itrSurv & 26.44 & 11.86 & 21.56 & 19.76 & 2.038 & 67.59 \\
+dtrSurv & 27.02 & 10.69 & 21.76 & 20.74 & 2.286 & 69.55 \\
+CR-RSF-CIF & 21.17 & 16.90 & 19.72 & 16.14 & 8.398 & 42.96 \\
 \bottomrule
 \end{tabular*}
 \par\smallskip
 \begin{minipage}{\linewidth}\footnotesize
-\NA{} 表示本轮缺少同一运行的逐人折外记录。
-50 次中心五折为本轮实证设置，尚未运行。模型参考一致率以折外两阶段模型参考为准。
+表中为 50 次完整配对中心五折的重复均值。
+每次以五个验证折汇总全部 2,266 名患者的折外模型评分。模型参考一致率以
+同次折外模型的两阶段规则为参照。
 \end{minipage}
 \end{table}
 
@@ -333,16 +361,17 @@ RMET 和重点 CIF 的评价窗均为 36 月。扩展部分的两条真值参考
 \colhead{$\mathrm{QNB}_1\uparrow$}{月} &
 \colhead{模型参考一致率}{\%} \\
 \midrule
-本文 Q--Q & \NA & \NA & \NA & \NA & \NA & \NA \\
-itrSurv & \NA & \NA & \NA & \NA & \NA & \NA \\
-dtrSurv & \NA & \NA & \NA & \NA & \NA & \NA \\
-CR-RSF-CIF & \NA & \NA & \NA & \NA & \NA & \NA \\
+本文 Q--Q & 27.41 & 10.05 & 21.69 & 20.96 & $-2.556$ & 74.03 \\
+itrSurv & 26.44 & 11.86 & 21.56 & 19.76 & $-1.714$ & 67.59 \\
+dtrSurv & 27.02 & 10.69 & 21.76 & 20.74 & $-2.297$ & 69.55 \\
+CR-RSF-CIF & 21.17 & 16.90 & 19.72 & 16.14 & $-1.947$ & 42.96 \\
 \bottomrule
 \end{tabular*}
 \par\smallskip
 \begin{minipage}{\linewidth}\footnotesize
-\NA{} 表示本轮缺少同一运行的逐人折外记录。
-50 次中心五折为本轮实证设置，尚未运行。模型参考一致率以折外两阶段模型参考为准。
+表中为 50 次完整配对中心五折的重复均值。
+每次以五个验证折汇总全部 2,266 名患者的折外模型评分。模型参考一致率以
+同次折外模型的两阶段规则为参照。
 \end{minipage}
 \end{table}
 
