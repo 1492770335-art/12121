@@ -1,0 +1,59 @@
+name: Preserve the verified M1 checkpoint snapshot
+on:
+  push:
+    branches: [finalization/m1-verification-20261130]
+    paths: [.github/workflows/m1-finalization-archive-snapshot.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preserve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46359086747
+          github-token: ${{ github.token }}
+          name: m1-finalization-verified-snapshot
+          path: m1-checked
+      - name: Verify and commit the synthetic snapshot to the verification branch
+        run: |
+          python - <<'PY'
+          import gzip
+          import hashlib
+          import json
+          from pathlib import Path
+          import shutil
+          source=Path("m1-checked")
+          out=Path("m1_verified_snapshot/20261130T052218Z")
+          out.mkdir(parents=True, exist_ok=False)
+          coverage=json.loads((source/"checkpoint-coverage.json").read_text())
+          assert sum(row[3]+row[4] for row in coverage["cells"]) == 10737
+          n=0
+          seen=set()
+          with (source/"matched-checkpoints.jsonl").open("rb") as src, (out/"matched-checkpoints.jsonl.gz").open("wb") as dest:
+              with gzip.GzipFile(fileobj=dest, mode="wb", mtime=0, filename="") as archive:
+                  for line in src:
+                      row=json.loads(line)
+                      key=(row["n"],row["rep"],row["method"])
+                      assert key not in seen
+                      seen.add(key)
+                      n+=1
+                      archive.write(line)
+          assert n == 10737
+          shutil.copyfile(source/"checkpoint-coverage.json",out/"checkpoint-coverage.json")
+          shutil.copyfile(source/"python-replay.json",out/"python-replay.json")
+          provenance={"fitting_run":46231771419,"verification_run":46359086747,
+                      "input_artifact_id":15349313090,"verified_records":n,
+                      "complete_comparator_run":False,
+                      "sha256":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in out.iterdir()}}
+          (out/"provenance.json").write_text(json.dumps(provenance,indent=2)+"\n")
+          print(json.dumps(provenance))
+          PY
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git add -- m1_verified_snapshot/20261130T052218Z
+          git commit -m "Preserve 10737 hash-verified M1 checkpoints"
+          git push origin HEAD:refs/heads/finalization/m1-verification-20261130
