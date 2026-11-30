@@ -1,0 +1,12 @@
+{
+  "fitting_run": 46231771419,
+  "verification_run": 46359086747,
+  "input_artifact_id": 15349313090,
+  "verified_records": 10737,
+  "complete_comparator_run": false,
+  "sha256": {
+    "checkpoint-coverage.json": "045682cf7869789a29a5bdf317d39be744fa583c1b037fd9165d97396e006ecf",
+    "python-replay.json": "9f823fe7faee73a5f7e3d9f047962ddb74cf01e7c984623578e0883755f32863",
+    "matched-checkpoints.jsonl.gz": "34a1770a7fd1fe08fe611a64a4e15b7baba332f5a61af81311143beba05c232f"
+  }
+}
