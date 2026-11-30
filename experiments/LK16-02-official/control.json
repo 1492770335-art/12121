@@ -1,8 +1,7 @@
 {
-  "mode": "pilot",
+  "mode": "main",
   "first": 1,
-  "last": 1,
-  "shard_size": 1,
-  "native_run": 46449988765,
-  "attempt": 2
+  "last": 50,
+  "shard_size": 5,
+  "native_run": 46449988765
 }
