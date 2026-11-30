@@ -18,12 +18,40 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: 46231771419
-          github-token: ${{ github.token }}
-          pattern: m1-*
-          path: m1-input-artifacts
+      - name: Download every original artifact using paginated REST
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/46231771419/artifacts?per_page=100" \
+            --jq '.artifacts[] | select((.expired == false) and (.name | startswith("m1-"))) | [.id, .name] | @tsv' \
+            > m1-artifact-index.tsv
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor
+          from io import BytesIO
+          import os, re
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          from zipfile import ZipFile
+          rows = [line.split("\t") for line in Path("m1-artifact-index.tsv").read_text().splitlines()]
+          assert all(a.isdigit() and re.fullmatch(r"m1-[A-Za-z0-9-]+",n) for a,n in rows)
+          assert len({n for _,n in rows}) == len(rows) and any(n == "m1-qq" for _,n in rows)
+          dst = Path("m1-input-artifacts")
+          dst.mkdir(exist_ok=True)
+          def download(row):
+              aid, name = row
+              base = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{aid}/zip"
+              req = Request(base, headers={"Accept": "application/vnd.github+json"})
+              req.add_unredirected_header("Authorization", "Bearer " + os.environ["GH_TOKEN"])
+              with urlopen(req, timeout=60) as response, ZipFile(BytesIO(response.read())) as archive:
+                  target = dst / name
+                  target.mkdir()
+                  paths = [Path(s) for s in archive.namelist()]
+                  assert all(not p.is_absolute() and ".." not in p.parts for p in paths)
+                  archive.extractall(target)
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              list(pool.map(download, rows))
+          print("Paginated original artifacts downloaded", len(rows))
+          PY
       - name: Validate original checkpoint coverage and identities
         run: |
           python - <<'PY'
