@@ -1,0 +1,91 @@
+name: Verify the M1 checks arriving after the archived snapshot
+on:
+  push:
+    branches: [finalization/m1-verification-20261130]
+    paths: [.github/workflows/m1-finalization-late-artifacts.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  late:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read and validate late check points
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/46231771419/artifacts?per_page=100" \
+            --jq '.artifacts[] | select((.expired == false) and (.name | startswith("m1-")) and (.created_at > "2026-11-30T05:22:18Z")) | [.id, .name, .created_at] | @tsv' \
+            > m1-late-artifacts.tsv
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46231771419" --jq '{status, updated_at, conclusion}' > m1-late-source-status.json
+          python - <<'PY'
+          from collections import Counter
+          from concurrent.futures import ThreadPoolExecutor
+          import gzip
+          from io import BytesIO
+          import json
+          import os
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          from zipfile import ZipFile
+          
+          snapshot = Path("m1_verified_snapshot/20261130T052218Z/matched-checkpoints.jsonl.gz")
+          with gzip.open(snapshot, "rt") as source:
+              baseline = [json.loads(line) for line in source]
+          existing = {(r["n"], r["rep"], r["method"]) for r in baseline}
+          training = {(r["n"], r["rep"]): r["train_sha256"] for r in baseline if r["method"] == "QQ"}
+          canonical = json.loads(Path("experiments/M1-joint-value/results/manifest.json").read_text())
+          new_artifacts = [line.split("\t") for line in Path("m1-late-artifacts.tsv").read_text().splitlines()]
+          assert len(training) == 2500 and all(a[0].isdigit() for a in new_artifacts)
+          
+          def check_artifact(item):
+              artifact_id, name, created_at = item
+              url = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{artifact_id}/zip"
+              request = Request(url, headers={"Accept":"application/vnd.github+json"})
+              request.add_unredirected_header("Authorization", "Bearer " + os.environ["GH_TOKEN"])
+              with urlopen(request, timeout=45) as response, ZipFile(BytesIO(response.read())) as archive:
+                  manifests = [f for f in archive.namelist() if f.endswith("manifest.json")]
+                  assert len(manifests) == 1
+                  manifest = json.loads(archive.read(manifests[0]))
+                  matches_manifest = manifest == canonical
+                  keys, data = [], []
+                  tally = Counter()
+                  for entry in archive.namelist():
+                      if "checkpoints/" not in entry or not entry.endswith(".json"):
+                          continue
+                      row = json.loads(archive.read(entry))
+                      key = row["n"], row["rep"], row["method"]
+                      keys.append(key)
+                      matches_hash = row.get("train_sha256") == training[key[:2]]
+                      tally[row["status"], matches_manifest, matches_hash] += 1
+                      if matches_manifest and matches_hash:
+                          data.append(row)
+                  return {
+                      "artifact_id": artifact_id, "name": name, "created_at": created_at,
+                      "tallies": [[*k, c] for k, c in sorted(tally.items())], "keys": keys
+                  }, data
+          
+          with ThreadPoolExecutor(max_workers=5) as pool:
+              inspected = list(pool.map(check_artifact, new_artifacts))
+          details = [r for r, _ in inspected]
+          keys = [k for r in details for k in r["keys"]]
+          assert len(keys) == len(set(keys)) and not any(k in existing for k in keys)
+          kept = [r for _, records in inspected for r in records]
+          directory = Path("m1_manifest_review")
+          result = {"as_reported": json.loads(Path("m1-late-source-status.json").read_text()),
+                    "cutoff_utc": "2026-11-30T05:22:18Z", "artifacts": details,
+                    "kept_success": sum(r["status"] == "OK" for r in kept),
+                    "kept_failure": sum(r["status"] == "FAIL" for r in kept)}
+          (directory / "late-checkpoint-audit.json").write_text(json.dumps(result, indent=2) + "\n")
+          (directory / "matched-late-checkpoints.jsonl").write_text("".join(json.dumps(r) + "\n" for r in kept))
+          print(json.dumps(result))
+          PY
+      - name: Preserve the checked delta separately
+        run: |
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git add m1_manifest_review/late-checkpoint-audit.json m1_manifest_review/matched-late-checkpoints.jsonl
+          git commit -m 'Archive the validation of late M1 checkpoints'
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
