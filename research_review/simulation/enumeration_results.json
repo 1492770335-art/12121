@@ -1,0 +1,30 @@
+[
+  {
+    "prefix1": 4,
+    "prefix2": 43,
+    "joint": {
+      "points": 55,
+      "actions": 3,
+      "largest": 9.998999999999999
+    },
+    "product": {
+      "points": 100,
+      "actions": 3,
+      "largest": 19.999000000000002
+    }
+  },
+  {
+    "prefix1": 3,
+    "prefix2": 35,
+    "joint": {
+      "points": 100,
+      "actions": 3,
+      "largest": 19.999000000000002
+    },
+    "product": {
+      "points": 100,
+      "actions": 3,
+      "largest": 19.999000000000002
+    }
+  }
+]
