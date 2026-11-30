@@ -68,9 +68,10 @@ jobs:
           path: ${{ runner.temp }}
       - name: Set up the pinned statistics stack
         run: |
+          export R_LIBS_USER=/tmp/lk16-r-packages
           tar -xzf "$RUNNER_TEMP/lk16-native-r-runtime.tar.gz" -C /tmp
           python -m pip install --disable-pip-version-check numpy==2.2.6 pandas==2.2.3 scipy==1.15.3 scikit-learn==1.6.1
-          Rscript -e 'stopifnot(all(vapply(c("itrSurv","dtrSurv","randomForestSRC"), requireNamespace, logical(1), quietly=TRUE)))'
+          Rscript -e 'print(.libPaths()); invisible(lapply(c("itrSurv","dtrSurv","randomForestSRC"), library, character.only=TRUE))'
       - name: Get the official source and run shared center folds
         env:
           REP_FIRST: ${{ matrix.first }}
@@ -78,6 +79,7 @@ jobs:
           CIBMTR_SOURCE: https://cibmtr.org/ReferenceCenter/PubList/PubDsDownload/Documents/P-5370.zip
         run: |
           set -euo pipefail
+          export R_LIBS_USER=/tmp/lk16-r-packages
           raw="$(mktemp --suffix=.zip "$RUNNER_TEMP/lk16-data-XXXXXX")"
           trap 'rm -f -- "$raw"' EXIT
           curl --fail --silent --show-error --location --retry 2 --connect-timeout 20 --max-time 100 "$CIBMTR_SOURCE" --output "$raw"
