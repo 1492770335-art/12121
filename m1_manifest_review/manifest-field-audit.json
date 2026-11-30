@@ -1,0 +1,602 @@
+{
+  "source_fitting_run": 46231771419,
+  "published_manifest_matches_qq": true,
+  "downloaded_artifact_count": 191,
+  "mismatching_shards": 35,
+  "by_field": [
+    {
+      "fields": [
+        "historical_observed_censoring",
+        "oracle.CQ"
+      ],
+      "count": {
+        "OK|hash_mismatch": 924,
+        "FAIL|hash_mismatch": 253
+      }
+    }
+  ],
+  "rejected_though_train_hash_matched": [],
+  "shards": [
+    {
+      "artifact": "m1-DTR-1000-251",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    },
+    {
+      "artifact": "m1-DTR-2000-401",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    },
+    {
+      "artifact": "m1-DTR-4000-1",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    },
+    {
+      "artifact": "m1-DTR-4000-101",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    },
+    {
+      "artifact": "m1-DTR-4000-451",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    },
+    {
+      "artifact": "m1-DTR-8000-101",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    },
+    {
+      "artifact": "m1-ITR-2000-226",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 12,
+        "FAIL|hash_mismatch": 13
+      }
+    },
+    {
+      "artifact": "m1-ITR-2000-276",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 13,
+        "FAIL|hash_mismatch": 12
+      }
+    },
+    {
+      "artifact": "m1-ITR-2000-476",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "FAIL|hash_mismatch": 16,
+        "OK|hash_mismatch": 9
+      }
+    },
+    {
+      "artifact": "m1-ITR-4000-101",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "FAIL|hash_mismatch": 12,
+        "OK|hash_mismatch": 8
+      }
+    },
+    {
+      "artifact": "m1-ITR-4000-161",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 9,
+        "FAIL|hash_mismatch": 7
+      }
+    },
+    {
+      "artifact": "m1-ITR-4000-181",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "FAIL|hash_mismatch": 13,
+        "OK|hash_mismatch": 7
+      }
+    },
+    {
+      "artifact": "m1-ITR-4000-201",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 11,
+        "FAIL|hash_mismatch": 5
+      }
+    },
+    {
+      "artifact": "m1-ITR-4000-221",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "FAIL|hash_mismatch": 13,
+        "OK|hash_mismatch": 7
+      }
+    },
+    {
+      "artifact": "m1-ITR-4000-241",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 8,
+        "FAIL|hash_mismatch": 12
+      }
+    },
+    {
+      "artifact": "m1-ITR-4000-261",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "FAIL|hash_mismatch": 10,
+        "OK|hash_mismatch": 9
+      }
+    },
+    {
+      "artifact": "m1-ITR-4000-381",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "FAIL|hash_mismatch": 7,
+        "OK|hash_mismatch": 9
+      }
+    },
+    {
+      "artifact": "m1-ITR-4000-41",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 10,
+        "FAIL|hash_mismatch": 7
+      }
+    },
+    {
+      "artifact": "m1-ITR-4000-81",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "FAIL|hash_mismatch": 11,
+        "OK|hash_mismatch": 8
+      }
+    },
+    {
+      "artifact": "m1-ITR-500-1",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "FAIL|hash_mismatch": 52,
+        "OK|hash_mismatch": 48
+      }
+    },
+    {
+      "artifact": "m1-ITR-500-101",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "FAIL|hash_mismatch": 54,
+        "OK|hash_mismatch": 46
+      }
+    },
+    {
+      "artifact": "m1-ITR-8000-121",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 1,
+        "FAIL|hash_mismatch": 2
+      }
+    },
+    {
+      "artifact": "m1-ITR-8000-141",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 2,
+        "FAIL|hash_mismatch": 1
+      }
+    },
+    {
+      "artifact": "m1-ITR-8000-151",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 2,
+        "FAIL|hash_mismatch": 1
+      }
+    },
+    {
+      "artifact": "m1-ITR-8000-181",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 2,
+        "FAIL|hash_mismatch": 1
+      }
+    },
+    {
+      "artifact": "m1-ITR-8000-221",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 1,
+        "FAIL|hash_mismatch": 3
+      }
+    },
+    {
+      "artifact": "m1-ITR-8000-321",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 2,
+        "FAIL|hash_mismatch": 1
+      }
+    },
+    {
+      "artifact": "m1-RSF-1000-51",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    },
+    {
+      "artifact": "m1-RSF-2000-101",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    },
+    {
+      "artifact": "m1-RSF-2000-401",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    },
+    {
+      "artifact": "m1-RSF-2000-51",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    },
+    {
+      "artifact": "m1-RSF-500-151",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    },
+    {
+      "artifact": "m1-RSF-500-201",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    },
+    {
+      "artifact": "m1-RSF-8000-201",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    },
+    {
+      "artifact": "m1-RSF-8000-301",
+      "changes": {
+        "historical_observed_censoring": [
+          0.138982563327177,
+          0.13898256332717704
+        ],
+        "oracle.CQ": [
+          1.0780351282178684,
+          1.0780351282178686
+        ]
+      },
+      "rows": {
+        "OK|hash_mismatch": 50
+      }
+    }
+  ]
+}
