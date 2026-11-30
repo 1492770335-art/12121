@@ -1,0 +1,67 @@
+name: Verify official CIBMTR LK16-02 source
+on:
+  push:
+    branches: [experiment/lk16-02-official-20261130]
+    paths: [.github/workflows/lk16-02-source-audit.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the SAS reader
+        run: python -m pip install --disable-pip-version-check numpy==2.2.6 pandas==2.2.3
+      - name: Download P-5370 and verify the prespecified cohort
+        env:
+          CIBMTR_SOURCE: https://cibmtr.org/ReferenceCenter/PubList/PubDsDownload/Documents/P-5370.zip
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d "$RUNNER_TEMP/lk16-source-XXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          curl --fail --silent --show-error --location --retry 2 --connect-timeout 20 --max-time 100 "$CIBMTR_SOURCE" --output "$work/P-5370.zip"
+          python - "$work/P-5370.zip" <<'PY'
+          import hashlib
+          import io
+          import json
+          import sys
+          import zipfile
+          import pandas as pd
+
+          source = sys.argv[1]
+          with open(source, "rb") as stream:
+              digest = hashlib.file_digest(stream, "sha256").hexdigest()
+          with zipfile.ZipFile(source) as archive:
+              members = [name for name in archive.namelist() if name.lower().endswith(".sas7bdat")]
+              if len(members) != 1:
+                  raise ValueError("Expected one SAS cohort in the official ZIP")
+              data = pd.read_sas(io.BytesIO(archive.read(members[0])), format="sas7bdat")
+          data.columns = data.columns.str.lower()
+          required = ["intxrel","intxsurv","rel","trm","dfs","strataf","disease","amstatprgp","dummycrid","dummyccn"]
+          if not set(required).issubset(data):
+              raise ValueError("The official cohort schema changed")
+          complete = data.dropna(subset=["intxrel","rel","trm","dfs"]).copy()
+          cohort = complete.loc[(complete.disease == 10) & complete.amstatprgp.isin([2,3])].copy()
+          assert len(data) == 4387 and len(complete) == 4331 and len(cohort) == 2266
+          assert cohort.dummycrid.notna().all() and cohort.dummycrid.nunique() == 2266
+          assert cohort.dummyccn.notna().all() and cohort.dummyccn.nunique() == 107
+          assert cohort.strataf.isin([1,2,3,4]).all()
+          assert int((cohort.strataf >= 3).sum()) == 871 and int(cohort.strataf.isin([2,4]).sum()) == 221
+          assert ((cohort.rel + cohort.trm == cohort.dfs) & cohort.dfs.isin([0,1])).all()
+          assert (cohort.intxrel.gt(0) & cohort.intxrel.le(cohort.intxsurv + 1e-8)).all()
+          within = cohort.intxrel.le(36)
+          audited = {
+              "source_sha256": digest, "released_rows": len(data), "complete_first_event": len(complete),
+              "aml_cr1_cr2": len(cohort), "centers": cohort.dummyccn.nunique(),
+              "MAC": int((cohort.strataf <= 2).sum()), "RIC_NMA": int((cohort.strataf >= 3).sum()),
+              "high_very_high_DRI": int(cohort.strataf.isin([2,4]).sum()),
+              "observed_NRM_at_36_months": int((within & cohort.trm.eq(1)).sum()),
+              "observed_relapse_at_36_months": int((within & cohort.rel.eq(1)).sum())
+          }
+          print(json.dumps(audited, ensure_ascii=False, sort_keys=True))
+          PY
