@@ -1,0 +1,40 @@
+name: Build LK16-02 native R packages
+on:
+  push:
+    branches: [experiment/lk16-02-official-20261130]
+    paths: [.github/workflows/lk16-02-native-runtime.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.5.0'
+          use-public-rspm: true
+      - name: Build unmodified package releases
+        env:
+          R_LIBS_USER: /tmp/lk16-r-packages
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.R" "$R_LIBS_USER"
+          src="$(mktemp -d "$RUNNER_TEMP/lk16-r-source-XXXXXX")"
+          printf '%s\n' 'FCFLAGS += -fallow-argument-mismatch -ffree-line-length-none' 'FFLAGS += -fallow-argument-mismatch -ffree-line-length-none' > "$HOME/.R/Makevars"
+          Rscript -e 'p <- c("survival","dplyr","data.tree","DiagrammeR"); install.packages(p,Ncpus=2L); stopifnot(all(vapply(p,requireNamespace,logical(1),quietly=TRUE)))'
+          curl -fsSL --retry 3 https://codeload.github.com/cran/dtrSurv/tar.gz/008a1d9042159423d754ed0ce627b5d30b3ddcfc | tar -xz -C "$src"
+          curl -fsSL --retry 3 https://codeload.github.com/cran/randomForestSRC/tar.gz/8d20cdd4757563b6a3824736dab77cbfe118619b | tar -xz -C "$src"
+          curl -fsSL --retry 3 https://codeload.github.com/cwzhou/itrSurv/tar.gz/bb1f3755acef82acec06d3324b812a5831cc0788 | tar -xz -C "$src"
+          for package in "$src"/*; do
+            R CMD INSTALL --preclean --no-multiarch "$package"
+          done
+          Rscript -e 'p <- c("survival","dtrSurv","randomForestSRC","itrSurv"); print(setNames(vapply(p,function(x) as.character(packageVersion(x)),character(1)),p)); stopifnot(all(vapply(p,requireNamespace,logical(1),quietly=TRUE)))'
+          tar -czf "$RUNNER_TEMP/lk16-native-r-runtime.tar.gz" -C /tmp lk16-r-packages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lk16-native-r-runtime
+          path: ${{ runner.temp }}/lk16-native-r-runtime.tar.gz
+          retention-days: 7
