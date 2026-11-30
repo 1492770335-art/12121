@@ -1,0 +1,122 @@
+name: Refit official LK16-02 four-method comparison
+on:
+  push:
+    branches: [experiment/lk16-02-official-20261130]
+    paths: [experiments/LK16-02-official/control.json]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      first: ${{ steps.plan.outputs.first }}
+      last: ${{ steps.plan.outputs.last }}
+      mode: ${{ steps.plan.outputs.mode }}
+      native_run: ${{ steps.plan.outputs.native_run }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        shell: python
+        run: |
+          import json, os
+          from pathlib import Path
+          spec = json.loads(Path("experiments/LK16-02-official/control.json").read_text())
+          first, last, width = (spec[k] for k in ("first", "last", "shard_size"))
+          assert 1 <= first <= last <= 50 and 1 <= width <= 5
+          assert spec["mode"] in ("pilot","main") and type(spec["native_run"]) is int
+          jobs = {"include": [{"first": start, "last": min(last, start + width - 1)}
+                              for start in range(first, last + 1, width)]}
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as stream:
+              print("matrix=" + json.dumps(jobs), file=stream)
+              for k in ("first", "last", "mode", "native_run"):
+                  print(f"{k}={spec[k]}", file=stream)
+  fit:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    defaults:
+      run:
+        working-directory: experiments/LK16-02-official
+    env:
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      MKL_NUM_THREADS: 1
+      R_LIBS_USER: /tmp/lk16-r-packages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.5.0'
+          use-public-rspm: true
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ needs.plan.outputs.native_run }}
+          github-token: ${{ github.token }}
+          name: lk16-native-r-runtime
+          path: ${{ runner.temp }}
+      - name: Set up the pinned statistics stack
+        run: |
+          tar -xzf "$RUNNER_TEMP/lk16-native-r-runtime.tar.gz" -C /tmp
+          python -m pip install --disable-pip-version-check numpy==2.2.6 pandas==2.2.3 scipy==1.15.3 scikit-learn==1.6.1
+          Rscript -e 'stopifnot(all(vapply(c("itrSurv","dtrSurv","randomForestSRC"), requireNamespace, logical(1), quietly=TRUE)))'
+      - name: Get the official source and run shared center folds
+        env:
+          REP_FIRST: ${{ matrix.first }}
+          REP_LAST: ${{ matrix.last }}
+          CIBMTR_SOURCE: https://cibmtr.org/ReferenceCenter/PubList/PubDsDownload/Documents/P-5370.zip
+        run: |
+          set -euo pipefail
+          raw="$(mktemp --suffix=.zip "$RUNNER_TEMP/lk16-data-XXXXXX")"
+          trap 'rm -f -- "$raw"' EXIT
+          curl --fail --silent --show-error --location --retry 2 --connect-timeout 20 --max-time 100 "$CIBMTR_SOURCE" --output "$raw"
+          python study.py "$raw" --first "$REP_FIRST" --last "$REP_LAST" --workers 3 --out "$RUNNER_TEMP/lk16-aggregate"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lk16-aggregate-${{ matrix.first }}
+          path: ${{ runner.temp }}/lk16-aggregate/repeat-*.json
+          retention-days: 14
+          if-no-files-found: warn
+  collect:
+    if: always() && needs.plan.result == 'success'
+    needs: [plan, fit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lk16-aggregate-*
+          path: ${{ runner.temp }}/lk16-aggregate-parts
+      - name: Archive aggregate-only results
+        env:
+          REP_FIRST: ${{ needs.plan.outputs.first }}
+          REP_LAST: ${{ needs.plan.outputs.last }}
+          MODE: ${{ needs.plan.outputs.mode }}
+        run: |
+          set -euo pipefail
+          target="experiments/LK16-02-official/results/$MODE-$REP_FIRST-$REP_LAST.json"
+          python experiments/LK16-02-official/summarize.py "$RUNNER_TEMP/lk16-aggregate-parts" --first "$REP_FIRST" --last "$REP_LAST" --out "$target"
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git add -- "$target"
+          if ! git diff --cached --quiet; then
+            git commit -m "Archive aggregate-only LK16-02 results ($MODE $REP_FIRST-$REP_LAST)"
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin HEAD:"$GITHUB_REF_NAME"
+          fi
