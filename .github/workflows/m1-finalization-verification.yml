@@ -1,0 +1,116 @@
+name: Verify archived M1 fits and replay six Q-Q replicates
+on:
+  push:
+    branches: [finalization/m1-verification-20261130]
+    paths: [.github/workflows/m1-finalization-verification.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46231771419
+          github-token: ${{ github.token }}
+          pattern: m1-*
+          path: m1-input-artifacts
+      - name: Validate original checkpoint coverage and identities
+        run: |
+          python - <<'PY'
+          from collections import Counter
+          import json
+          from pathlib import Path
+          def read(path):
+              return json.loads(path.read_text())
+          root = Path("m1-input-artifacts")
+          reference = root / "m1-qq"
+          canonical = read(reference / "manifest.json")
+          all_rows, seed = {}, {}
+          for cf in (reference / "checkpoints").glob("*.json"):
+              r = read(cf)
+              if r["method"] == "QQ":
+                  seed[(r["n"],r["rep"])] = r["train_sha256"]
+          if len(seed) != 2500:
+              raise ValueError(f"Expected 2500 canonical training hashes; found {len(seed)}")
+          rejected, available, failures = Counter(), Counter(), Counter()
+          for p in root.glob("m1-*"):
+              mp = p / "manifest.json"
+              if not mp.exists():
+                  continue
+              matching_manifest = read(mp) == canonical
+              for cf in (p / "checkpoints").glob("*.json"):
+                  r = read(cf)
+                  key = (r["n"], r["rep"], r["method"])
+                  if key in all_rows:
+                      raise ValueError(f"Duplicate checkpoint {key}")
+                  pair, method = key[:2], key[2]
+                  if pair not in seed or method not in ("Oracle","QQ","DTR","RSF","ITR"):
+                      raise ValueError(f"Unexpected checkpoint {key}")
+                  available[(r["n"], method)] += 1
+                  if r["status"] == "FAIL":
+                      failures[(r["n"], method)] += 1
+                  if not matching_manifest:
+                      rejected[(r["n"], method, "manifest")] += 1
+                  elif method!="Oracle" and r.get("train_sha256") != seed[pair]:
+                      rejected[(r["n"], method, "hash")] += 1
+                  else:
+                      all_rows[key] = r
+                      continue
+                  all_rows[key] = None
+          tables = []
+          for n in (500,1000,2000,4000,8000):
+              for method in ("Oracle","QQ","DTR","RSF","ITR"):
+                  rs = [r for k,r in all_rows.items() if k[0]==n and k[2]==method and r is not None]
+                  tables.append([n,method,available[n,method],sum(r["status"]=="OK" for r in rs),
+                                 sum(r["status"]=="FAIL" for r in rs), failures[n,method],
+                                 rejected[n,method,"manifest"],rejected[n,method,"hash"]])
+          out = {"schema":["n","method","downloaded","verified_success","verified_failure",
+                           "downloaded_failures","manifest_reject","hash_reject"], "cells":tables}
+          print(json.dumps(out,ensure_ascii=False))
+          Path("m1-verified").mkdir(exist_ok=True)
+          Path("m1-verified/checkpoint-coverage.json").write_text(json.dumps(out,indent=2))
+          p = Path("m1-verified/matched-checkpoints.jsonl")
+          p.write_text("".join(json.dumps(all_rows[k])+"\n" for k in sorted(all_rows) if all_rows[k] is not None))
+          PY
+      - name: Replay the six selected fits with the original Python implementation
+        working-directory: experiments/M1-joint-value
+        run: |
+          python -m pip install -r requirements.txt
+          PYTHONPATH=src python - <<'PY'
+          import hashlib,json,platform
+          from pathlib import Path
+          import numpy as np
+          import study
+          root=Path("../../m1-input-artifacts/m1-qq")
+          canonical=json.loads((root/"manifest.json").read_text())
+          study.initialize(100000)
+          summary=[]
+          for rep in [342,414,314,205,384,149]:
+              r=json.loads((root/"checkpoints"/f"8000-{rep:03d}-QQ.json").read_text())
+              z,a,x,status=study.make_sample(np.random.default_rng(study.seed_for(8000,rep,1)),"M1",8000,
+                                              canonical["exponential_censor_rate"])
+              sha=hashlib.sha256(np.column_stack((z,a,x,status)).tobytes()).hexdigest()
+              policy=study.qq(z,a,x,status,study.TEST)
+              result=study.score(policy)
+              summary.append(dict(rep=rep,expected_sha=r["train_sha256"],python_sha=sha,
+                                  train_match=(r["train_sha256"]==sha),
+                                  test_match=study.evaluation_manifest(False)["test_sha256"]==canonical["test_sha256"],
+                                  score_diff=[result[k]-r[k] for k in ("V0","V1","RQ","CQ","GQ")]))
+          print(json.dumps({"machine":platform.machine(),"replay":summary}))
+          Path("../../m1-verified/python-replay.json").write_text(json.dumps(summary,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m1-finalization-verified-snapshot
+          path: m1-verified
