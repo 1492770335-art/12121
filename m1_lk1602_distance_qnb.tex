@@ -1,0 +1,277 @@
+% !TEX program = xelatex
+\documentclass[UTF8,11pt,a4paper,fontset=fandol]{ctexart}
+\usepackage[margin=23mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,float,hyperref}
+\hypersetup{hidelinks}
+\newcommand{\colhead}[2]{\shortstack{#1\\#2}}
+\newcommand{\NA}{\textemdash}
+\setlength{\emergencystretch}{2em}
+
+\title{竞争风险治疗规则的联合分位数距离与净收益}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+
+\section{模拟机制与真实队列}
+
+\subsection{M1 模拟机制}
+令 $Z_1\sim U(-1,1)$、$Z_2\sim\operatorname{Bernoulli}(0.5)$，
+治疗 $A\sim\operatorname{Bernoulli}(0.5)$，三者相互独立。
+两类首次事件的原因别危险率以年计，在 $t=1$ 年分段。
+记 $b_1(z)=0.18\exp(0.15z_1+0.15z_2)$，
+$b_2(z)=0.15\exp(-0.10z_1+0.20z_2)$。
+用 $\boldsymbol h_{\rm e}$ 和 $\boldsymbol h_{\rm l}$ 分别表示
+第 1 年内和第 1 年后两类事件的危险率向量，则
+\[
+\begin{aligned}
+\boldsymbol h_{\rm e}(z,0)&=(2b_1(z),\,0.5b_2(z)),&
+\boldsymbol h_{\rm l}(z,0)&=(0.5b_1(z),\,2b_2(z)),\\
+\lambda_1(t\mid z,1)&=\lambda_1(t\mid z,0)\,0.6e^{0.65z_1},&
+\lambda_2(t\mid z,1)&=\lambda_2(t\mid z,0)\,2e^{0.25(2z_2-1)} .
+\end{aligned}
+\]
+令 $h_{\rm e}$ 和 $h_{\rm l}$ 为相应分段的两类危险率之和。
+抽取 $E\sim\operatorname{Exp}(1)$ 后，若 $E\le h_{\rm e}$，
+令 $T=E/h_{\rm e}$，其余令 $T=1+(E-h_{\rm e})/h_{\rm l}$。
+在 $T$ 所在分段，按 $\lambda_1(T\mid Z,A)/\{\lambda_1(T\mid Z,A)+
+\lambda_2(T\mid Z,A)\}$ 生成重点事件，其余为竞争事件。
+右删失时间 $C$ 独立于 $(T,J,Z,A)$。
+观测量为 $X=\min(T,C)$，未见首次事件时状态记为 0。
+
+四法比较采用速率 $0.08$/年的指数删失，每次抽取 2,000 名训练个体和
+2,000 名独立测试个体，共 20 次配对重复。Q--Q 扩展复算采用校准至
+20\% 观测删失率的指数分布（速率 $0.123804$/年），训练样本量
+为 4,000 和 8,000，每档 500 次，使用同一份独立的 100,000 人
+测试样本。扩展部分的三种外部方法缺少包含全部表列的同源评分记录。
+两部分均以完整观测时间拟合，并在 36 个月内定义、评价规则。
+\href{https://github.com/1492770335-art/12121/blob/d9187e0756c931891bc77116b46c872c00cc54e1/pilot/v8_native_five/generate.py}{M1 生成代码}，
+\href{https://github.com/1492770335-art/12121/tree/30fedaf0a554cad85aab0b2d36e3292ac92565c6/experiments/M1-joint-value}{扩展实验归档}。
+
+\subsection{LK16-02 真实队列}
+LK16-02 为 CIBMTR 的移植观察性登记。沿用原分析范围，纳入
+2,266 名在首次或第二次完全缓解期接受首次异基因造血干细胞移植的
+急性髓系白血病患者，来自 107 个中心。清髓预处理（MAC，1,395 例）
+编码为 0，减低强度或非清髓预处理（RIC/NMA，871 例）编码为 1。
+自移植日起计时，首次复发前死亡（NRM）为重点事件，复发为竞争事件。
+治疗由临床选择，随访记录对应实际接受的治疗。
+\href{https://cibmtr.org/Manuscript/a020h00001F1sihAAB/P-5370}{CIBMTR 数据说明}，
+\href{https://doi.org/10.1016/j.bbmt.2020.09.026}{原临床研究}。
+
+本轮实证设为 50 次重复中心五折。每次以中心为单位重新划分，
+四种方法共用训练和留出折。每名患者每次获得一条折外推荐，
+合并同次五折的逐人结果后计算指标，再对完成配对的重复等权汇总。
+在每个外层训练折另行拟合按治疗臂分层的原因别 Cox 评价模型。
+对留出的患者预测两臂曲线，用同一评价模型评分四种推荐，并从
+同一组曲线生成两阶段参考规则和总体分位数基准。真实表中的分位数、
+RMET、CIF、距离、净收益和推荐一致率均按此模型参照解释。
+这批逐人数据和新版折外记录在本轮尚未取得。
+
+\section{规则与评价指标}
+
+比较本文 Q--Q、itrSurv、dtrSurv 和 CR-RSF-CIF。本文方法拟合两
+个原因别 Cox 模型，经 Breslow 累计危险估计生成两类累计发生曲线。
+itrSurv 以总体 RMET 为优先目标，再比较重点 CIF 的时间积分
+（M1 的相对容忍量为 7\%）。dtrSurv 最大化对任一首次事件的 RMET，
+CR-RSF-CIF 选择 36 个月重点 CIF 最小的治疗。
+\href{https://github.com/1492770335-art/12121/blob/d9187e0756c931891bc77116b46c872c00cc54e1/pilot/v8_native_five/native.R}{原生对照代码}。
+
+记 $F_j(t\mid z,a)=\Pr(T\le t,J=j\mid z,a)$，$j=1,2$，
+$F_0=F_1+F_2$。设 $L=36$ 月、$(p_0,p_1)=(0.50,0.10)$。
+定义总体和重点截断分位数
+\[
+q_j(z,a)=\min\bigl\{L,\inf\{t\ge 0\mid F_j(t\mid z,a)\ge p_j\}\bigr\},
+\qquad j=0,1,
+\]
+其中阈值在 $L$ 内未达到时取 $L$。每个分位数先逐人反演，
+再按规则推荐的治疗求人群平均 $V_j(d)=E_Z[q_j\{Z,d(Z)\}]$。
+RMET 衡量前 36 个月内无任一首次事件的平均时间，
+重点 CIF 是至第 36 个月已发生重点首次事件的概率。
+\[
+\operatorname{RMET}(d)=E_Z\!\left[\int_0^L \{1-F_0(t\mid Z,d(Z))\}\,dt\right],
+\qquad \operatorname{CIF}_1(d)=E_Z[F_1(L\mid Z,d(Z))].
+\]
+
+两阶段规则 $d_\delta^*$ 先保留总体分位数距逐人最大值至多
+$\delta=3$ 月的治疗，再取重点分位数较大的治疗。重点分位数并列时
+取总体分位数较大者，仍并列时取治疗 0。
+Q--Q 在估计曲线上应用同一规则。
+总体分位数基准 $d_0^*$ 用相同并列规则，令 $\delta=0$。
+
+\paragraph{联合分位数距离}
+\[
+R_Q(d)=\left[\{V_0(d)-V_0(d_\delta^*)\}^2+
+                 \{V_1(d)-V_1(d_\delta^*)\}^2\right]^{1/2}.
+\]
+单位为月。距离逐次计算再取均值，越小表示两项人群平均分位数
+越接近两阶段参考值。两项差异的正负方向均计入距离。
+
+\paragraph{分位数净收益}
+\[
+\begin{aligned}
+G_Q(d)&=V_1(d)-V_1(d_0^*),\\
+C_Q(d)&=E_Z[\max_a q_0(Z,a)-q_0\{Z,d(Z)\}],\\
+\mathrm{QNB}_w(d)&=G_Q(d)-wC_Q(d).
+\end{aligned}
+\]
+$G_Q$ 为重点阈值时间相对基准的平均延后，$C_Q$ 为总体分位数的
+平均损失。主表取 $w=1$，两个时间变化按月等权。净收益为正表示
+给定权重下的重点收益超过总体代价，基准的净收益为 0。
+
+\paragraph{推荐一致率}
+两张 M1 表均报告
+$100\,N^{-1}\sum_{i=1}^N\mathbf{1}\{d(Z_i)=d_\delta^*(Z_i)\}$，
+参照为真值两阶段规则。LK16-02 的个体最优治疗不可观测，
+两张实证表使用折外模型两阶段参考计算相同形式的逐人一致率。
+
+\clearpage
+\section{实验结果}
+
+\subsection{联合分位数距离}
+在 20 次四法配对比较中，CR-RSF-CIF 和 Q--Q 的平均距离分别为
+0.332 月和 0.510 月，与真值两阶段规则的一致率分别为
+78.22\% 和 81.44\%。Q--Q 减去 CR-RSF-CIF 的配对距离差为
+0.178 月，95\% 配对 $t$ 区间为 $[-0.007,0.363]$ 月。
+在 20\% 删失的扩展复算中，训练样本从
+4,000 增至 8,000 时，Q--Q 的距离由 0.421 月降至 0.314 月，
+一致率由 85.86\% 升至 89.54\%。
+
+\begin{table}[H]
+\centering
+\caption{M1 模拟数据的联合分位数距离}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+方法 &
+\colhead{总体分位数}{月} &
+\colhead{重点分位数}{月} &
+\colhead{RMET}{月} &
+\colhead{重点 CIF}{\%} &
+\colhead{$R_Q\downarrow$}{月} &
+\colhead{真值一致率}{\%} \\
+\midrule
+\multicolumn{7}{@{}l}{\textbf{四法配对比较（$n=2{,}000$，20 次）}} \\
+真值两阶段规则 & 17.43 & 6.58 & 18.64 & 25.43 & 0.000 & 100.00 \\
+总体分位数基准 & 18.52 & 4.92 & 19.86 & 34.16 & 1.976 & 43.88 \\
+本文 Q--Q & 17.49 & 6.33 & 18.69 & 26.65 & 0.510 & 81.44 \\
+itrSurv & 17.81 & 5.00 & 19.12 & 32.38 & 1.620 & 50.65 \\
+dtrSurv & 17.87 & 4.76 & 19.20 & 33.38 & 1.872 & 45.87 \\
+CR-RSF-CIF & 17.27 & 6.33 & 18.44 & 26.47 & 0.332 & 78.22 \\
+\addlinespace
+\multicolumn{7}{@{}l}{\textbf{Q--Q 样本量扩展（各 500 次）}} \\
+真值两阶段规则 & 17.44 & 6.60 & 18.64 & 25.38 & 0.000 & 100.00 \\
+总体分位数基准 & 18.52 & 4.94 & 19.86 & 34.13 & 1.981 & 44.25 \\
+本文 Q--Q（$n=4{,}000$） & 17.50 & 6.36 & 18.72 & 26.50 & 0.421 & 85.86 \\
+本文 Q--Q（$n=8{,}000$） & 17.48 & 6.45 & 18.69 & 26.08 & 0.314 & 89.54 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip
+\begin{minipage}{\linewidth}\footnotesize
+每次在共同独立测试样本上按真值评分，表中取重复均值。
+RMET 和重点 CIF 的评价窗均为 36 月。扩展部分的两条真值参考共用固定测试样本。
+\end{minipage}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{LK16-02 真实数据的模型参照距离}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+方法 &
+\colhead{总体分位数}{月} &
+\colhead{重点分位数}{月} &
+\colhead{RMET}{月} &
+\colhead{重点 CIF}{\%} &
+\colhead{$R_Q\downarrow$}{月} &
+\colhead{模型参考一致率}{\%} \\
+\midrule
+本文 Q--Q & \NA & \NA & \NA & \NA & \NA & \NA \\
+itrSurv & \NA & \NA & \NA & \NA & \NA & \NA \\
+dtrSurv & \NA & \NA & \NA & \NA & \NA & \NA \\
+CR-RSF-CIF & \NA & \NA & \NA & \NA & \NA & \NA \\
+\bottomrule
+\end{tabular*}
+\par\smallskip
+\begin{minipage}{\linewidth}\footnotesize
+\NA{} 表示本轮缺少同一运行的逐人折外记录。
+50 次中心五折为本轮实证设置，尚未运行。模型参考一致率以折外两阶段模型参考为准。
+\end{minipage}
+\end{table}
+
+\clearpage
+\subsection{分位数净收益}
+在四法配对比较中，Q--Q 的平均净收益为 0.379 月，
+CR-RSF-CIF 为 0.154 月。两者的重点分位数均约为 6.33 月，
+而相对总体分位数基准的平均总体代价分别为 1.027 月和
+1.247 月。两者净收益的配对差为 0.225 月，95\% 配对 $t$ 区间为
+$[0.068,0.383]$ 月。距离与净收益给出了不同的平均排序。
+
+\begin{table}[H]
+\centering
+\caption{M1 模拟数据的分位数净收益}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+方法 &
+\colhead{总体分位数}{月} &
+\colhead{重点分位数}{月} &
+\colhead{RMET}{月} &
+\colhead{重点 CIF}{\%} &
+\colhead{$\mathrm{QNB}_1\uparrow$}{月} &
+\colhead{真值一致率}{\%} \\
+\midrule
+\multicolumn{7}{@{}l}{\textbf{四法配对比较（$n=2{,}000$，20 次）}} \\
+真值两阶段规则 & 17.43 & 6.58 & 18.64 & 25.43 & 0.565 & 100.00 \\
+总体分位数基准 & 18.52 & 4.92 & 19.86 & 34.16 & 0.000 & 43.88 \\
+本文 Q--Q & 17.49 & 6.33 & 18.69 & 26.65 & 0.379 & 81.44 \\
+itrSurv & 17.81 & 5.00 & 19.12 & 32.38 & -0.632 & 50.65 \\
+dtrSurv & 17.87 & 4.76 & 19.20 & 33.38 & -0.812 & 45.87 \\
+CR-RSF-CIF & 17.27 & 6.33 & 18.44 & 26.47 & 0.154 & 78.22 \\
+\addlinespace
+\multicolumn{7}{@{}l}{\textbf{Q--Q 样本量扩展（各 500 次）}} \\
+真值两阶段规则 & 17.44 & 6.60 & 18.64 & 25.38 & 0.584 & 100.00 \\
+总体分位数基准 & 18.52 & 4.94 & 19.86 & 34.13 & 0.000 & 44.25 \\
+本文 Q--Q（$n=4{,}000$） & 17.50 & 6.36 & 18.72 & 26.50 & 0.411 & 85.86 \\
+本文 Q--Q（$n=8{,}000$） & 17.48 & 6.45 & 18.69 & 26.08 & 0.484 & 89.54 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip
+\begin{minipage}{\linewidth}\footnotesize
+每次在共同独立测试样本上按真值评分，表中取重复均值。
+RMET 和重点 CIF 的评价窗均为 36 月。扩展部分的两条真值参考共用固定测试样本。
+\end{minipage}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{LK16-02 真实数据的模型分位数净收益}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+方法 &
+\colhead{总体分位数}{月} &
+\colhead{重点分位数}{月} &
+\colhead{RMET}{月} &
+\colhead{重点 CIF}{\%} &
+\colhead{$\mathrm{QNB}_1\uparrow$}{月} &
+\colhead{模型参考一致率}{\%} \\
+\midrule
+本文 Q--Q & \NA & \NA & \NA & \NA & \NA & \NA \\
+itrSurv & \NA & \NA & \NA & \NA & \NA & \NA \\
+dtrSurv & \NA & \NA & \NA & \NA & \NA & \NA \\
+CR-RSF-CIF & \NA & \NA & \NA & \NA & \NA & \NA \\
+\bottomrule
+\end{tabular*}
+\par\smallskip
+\begin{minipage}{\linewidth}\footnotesize
+\NA{} 表示本轮缺少同一运行的逐人折外记录。
+50 次中心五折为本轮实证设置，尚未运行。模型参考一致率以折外两阶段模型参考为准。
+\end{minipage}
+\end{table}
+
+\end{document}
