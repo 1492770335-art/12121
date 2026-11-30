@@ -33,7 +33,7 @@ function measure(events, limit) {
   const layout = [];
   let sum = 0;
   for (const [time, cause, mass] of events.slice().sort((a, b) => a[0] - b[0])) {
-    check(Number.isInteger(mass) && mass > 0 && time > 0 && time <= limit &&
+    check(Number.isInteger(mass) && mass > 0 && Number.isInteger(time) && time > 0 && time <= limit &&
       (cause === 1 || cause === 2), "Invalid event atom");
     counts[cause - 1][time] += mass;
     sum += mass;
@@ -130,6 +130,8 @@ function prepare(config) {
   const limit = config.monthLimit;
   const distributions = config.scenarios.map(s => s.tails.map(tail =>
     s.prefix.map((prefix, arm) => {
+      check(Number.isInteger(s.h[arm]) && s.h[arm] >= 0 && s.h[arm] <= limit,
+        "The cutoff must be an integer month in the evaluation window");
       check(prefix.every(atom => atom[0] <= s.h[arm]) &&
         tail[arm].every(atom => atom[0] > s.h[arm]), "Atom on wrong side of cutoff");
       return measure(prefix.concat(tail[arm]), limit);
